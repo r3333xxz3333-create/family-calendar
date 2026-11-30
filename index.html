@@ -81,6 +81,25 @@ body.has-mic{--fab-space:0px}
   background:color-mix(in srgb,var(--sat) 15%,var(--paper)); color:var(--sat)}
 .wx-place,.wx-empty{margin:6px 0 0; font-size:.82rem; color:var(--muted)}
 .wx-empty{margin:0; font-size:.95rem}
+.seg.wx-days{display:flex; margin:10px 0 0}
+.wx-days button{flex:1; padding:0 6px; height:36px; font-size:.9rem; white-space:nowrap; font-variant-numeric:tabular-nums}
+.wx-days button b{font-weight:700}
+.wx-sum{margin:6px 0 0; font-size:.84rem; color:var(--muted); line-height:1.4}
+.wx-sum b{color:var(--ink); font-weight:700}
+.wx-sum .umb{color:var(--sat); white-space:nowrap}
+.wx-hours{display:flex; gap:4px; overflow-x:auto; margin:6px -16px 0; padding:2px 16px 6px; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:thin}
+.wx-h{flex:none; width:50px; text-align:center; padding:4px 0; border-radius:10px; background:var(--bg); scroll-snap-align:start; font-variant-numeric:tabular-nums; line-height:1.25}
+.wx-h.now{background:var(--today); box-shadow:inset 0 0 0 2px var(--accent)}
+.wx-h .t{font-size:.72rem; color:var(--muted)}
+.wx-h .e{font-size:1.2rem; line-height:1.35}
+.wx-h .c{font-weight:700; font-size:.95rem}
+.wx-h .p{font-size:.7rem; color:var(--sat)}
+.wx-h .w{font-size:.66rem; color:var(--muted)}
+@media (min-width:900px) and (max-height:900px){
+  .hm-day{font-size:clamp(72px,11vh,176px); margin-top:6px}
+  .hm-clock{font-size:clamp(36px,6vh,68px); margin-top:6px; padding-top:4px}
+  .wx-em,.wx-temp{font-size:40px}
+}
 
 /* ---------- 買い物・やることリスト ---------- */
 .lists{grid-area:lists; display:flex; flex-direction:column; min-height:0; padding:6px 14px 10px}
@@ -134,6 +153,10 @@ body.has-mic .day{padding-bottom:104px}
 .week{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); min-height:100%}
 .day{border-right:1px solid var(--line); padding:8px 6px 14px; min-width:0}
 .day:last-child{border-right:0}
+.week.two{grid-template-rows:repeat(2,minmax(0,1fr))}
+.week.two .day:nth-child(7n){border-right:0}
+.week.two .day:nth-child(-n+7){border-bottom:1px solid var(--line)}
+body.has-mic .week.two .day:nth-child(-n+7){padding-bottom:14px}
 .is-today{background:var(--today)}
 .day-head{display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 5px; padding:0 2px 6px}
 .dnum{font-size:1.65rem; font-weight:900; line-height:1.1; font-variant-numeric:tabular-nums}
@@ -269,7 +292,7 @@ body.has-mic .day{padding-bottom:104px}
       </div>
       <div class="actions">
         <div class="seg" role="group" aria-label="表示の切り替え">
-          <button type="button" data-view="week">週</button><button type="button" data-view="month">月</button>
+          <button type="button" data-view="week">週</button><button type="button" data-view="2w">2週</button><button type="button" data-view="month">月</button>
         </div>
         <button type="button" class="pill strong" id="addBtn">＋ 追加</button>
         <button type="button" class="pill ic" id="installBtn" data-install hidden aria-label="インストール" title="この端末にアプリとしてインストール">
@@ -355,12 +378,16 @@ const saveSettings = () => store.set(KEY, S);
 const live = (cfg = S) => !!(cfg.apiUrl && cfg.token);
 
 /* ========== 状態 ========== */
-let view = S.view === 'month' ? 'month' : 'week';
-let anchor = view === 'week' ? today() : new Date(today().getFullYear(), today().getMonth(), 1);
+const VIEWS = ['week', '2w', 'month'];
+let view = VIEWS.includes(S.view) ? S.view : 'week';
+const spanDays = () => view === '2w' ? 14 : 7;
+let anchor = view !== 'month' ? today() : new Date(today().getFullYear(), today().getMonth(), 1);
 let events = [];
 let lists = { shopping: [], todo: [] };
 let activeList = 'shopping';
 let weather = null;
+let wxDay = null; // 天気の欄で見ている日（null は自動：18時までは今日、それ以降は明日）
+let lastHour = new Date().getHours();
 let todayHol = '';
 let lastDay = ymd(today());
 let loadSeq = 0;
@@ -393,7 +420,7 @@ async function api(action, payload = {}, cfg = S) {
 
 /* ========== 予定 ========== */
 function range() {
-  if (view === 'week') return [anchor, addDays(anchor, 6)];
+  if (view !== 'month') return [anchor, addDays(anchor, spanDays() - 1)];
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const start = addDays(first, -first.getDay());
   return [start, addDays(start, monthWeeks() * 7 - 1)];
@@ -496,7 +523,9 @@ function chip(e, compact = false) {
 }
 
 /* ========== 天気（Open-Meteo・キー不要） ========== */
-function wx(code) {
+function wx(code, day = 1) {
+  if (!day && (code === 0 || code === 1)) return ['🌙', '晴れ'];
+  if (!day && code === 2) return ['☁️', '晴れ時々くもり'];
   if (code === 0) return ['☀️', '晴れ'];
   if (code === 1) return ['🌤️', '晴れ'];
   if (code === 2) return ['⛅', '晴れ時々くもり'];
@@ -510,6 +539,9 @@ function wx(code) {
   if (code >= 95) return ['⛈️', '雷雨'];
   return ['', ''];
 }
+const WIND_DIR = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+const windName = d => d == null ? '風' : WIND_DIR[Math.round(d / 45) % 8] + 'の風';
+const rnd = v => v == null ? null : Math.round(v);
 const getPos = () => new Promise((res, rej) => {
   if (!navigator.geolocation) return rej(new Error('この端末は位置情報に対応していません'));
   navigator.geolocation.getCurrentPosition(
@@ -527,9 +559,10 @@ async function loadWeather() {
   if (!S.location) { weather = null; renderWeather(); return; }
   const { lat, lon } = S.location;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    '&current=temperature_2m,weather_code' +
-    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
-    '&timezone=Asia%2FTokyo&forecast_days=16';
+    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code,is_day' +
+    '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,is_day' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant' +
+    '&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=7';
   try {
     const j = await (await fetch(url)).json();
     const daily = {};
@@ -538,10 +571,28 @@ async function loadWeather() {
         code: j.daily.weather_code[i],
         max: Math.round(j.daily.temperature_2m_max[i]),
         min: Math.round(j.daily.temperature_2m_min[i]),
-        pop: j.daily.precipitation_probability_max[i]
+        pop: j.daily.precipitation_probability_max[i],
+        wind: rnd(j.daily.wind_speed_10m_max[i]),
+        dir: j.daily.wind_direction_10m_dominant[i]
       };
     });
-    weather = { current: { temp: Math.round(j.current.temperature_2m), code: j.current.weather_code }, daily };
+    const hourly = {}, H = j.hourly;
+    H.time.forEach((t, i) => {
+      const ds = t.slice(0, 10);
+      (hourly[ds] || (hourly[ds] = [])).push({
+        hour: +t.slice(11, 13),
+        code: H.weather_code[i],
+        temp: rnd(H.temperature_2m[i]),
+        pop: H.precipitation_probability[i],
+        wind: rnd(H.wind_speed_10m[i]),
+        day: H.is_day[i]
+      });
+    });
+    const c = j.current;
+    weather = {
+      current: { temp: rnd(c.temperature_2m), code: c.weather_code, feels: rnd(c.apparent_temperature), hum: c.relative_humidity_2m, wind: rnd(c.wind_speed_10m), dir: c.wind_direction_10m, day: c.is_day },
+      daily, hourly
+    };
   } catch {
     /* 取れなかったときは前回の天気をそのまま表示 */
   }
@@ -612,16 +663,40 @@ function renderWeather() {
       : '<p class="wx-empty">天気を表示する地域が決まっていません。<button type="button" class="text-btn" data-open-settings>地域を選ぶ</button></p>';
     return;
   }
-  const t = weather.daily[ymd(today())] || {};
-  const [em, label] = wx(weather.current.code);
+  const c = weather.current;
+  const [em, label] = wx(c.code, c.day);
+  const nowH = new Date().getHours();
+  const which = wxDay || (nowH >= 18 ? 'tomorrow' : 'today');
+  const day0 = today(), day1 = addDays(day0, 1);
+  const ds = ymd(which === 'today' ? day0 : day1);
+  const d = weather.daily[ds] || {};
+  const dayBtn = (key, label, dd) => {
+    const w = weather.daily[ymd(dd)];
+    return `<button type="button" data-wxday="${key}" aria-pressed="${which === key}" aria-label="${label}（${WD[dd.getDay()]}）">${label}${w ? ` ${wx(w.code)[0]} <b>${w.max}°</b>/${w.min}°` : ''}</button>`;
+  };
+  const hours = (weather.hourly[ds] || []).filter(h => which === 'tomorrow' || h.hour >= nowH);
+  const hrs = hours.map(h => {
+    const now = which === 'today' && h.hour === nowH;
+    const [he, hl] = wx(h.code, h.day);
+    return `<div class="wx-h${now ? ' now' : ''}">
+      <div class="t">${now ? '今' : h.hour + '時'}</div>
+      <div class="e" role="img" aria-label="${hl}">${he}</div>
+      <div class="c">${h.temp ?? '-'}°</div>
+      <div class="p">☂${h.pop ?? '-'}%</div>
+      <div class="w">風${h.wind ?? '-'}m</div>
+    </div>`;
+  }).join('');
   box.innerHTML = `
     <div class="wx-now">
       <span class="wx-em" aria-hidden="true">${em}</span>
-      <span class="wx-temp">${weather.current.temp}<small>°</small></span>
-      <div class="wx-meta"><div><b>${label}</b></div><div>最高 ${t.max ?? '-'}° ／ 最低 ${t.min ?? '-'}°</div><div>降水確率 ${t.pop ?? '-'}%</div></div>
+      <span class="wx-temp">${c.temp}<small>°</small></span>
+      <div class="wx-meta"><div><b>${label}</b>　体感 ${c.feels ?? '-'}°</div><div>湿度 ${c.hum ?? '-'}%</div><div>${windName(c.dir)} ${c.wind ?? '-'}m/s</div></div>
     </div>
-    ${(t.pop ?? 0) >= 50 ? '<p class="umbrella">☂ 傘を持っていこう</p>' : ''}
-    <p class="wx-place">${esc(S.location?.name || '')}の天気</p>`;
+    <div class="seg wx-days" role="group" aria-label="天気を見る日">${dayBtn('today', '今日', day0)}${dayBtn('tomorrow', '明日', day1)}</div>
+    <div class="wx-sum"><b>${d.code != null ? wx(d.code)[1] : ''}</b>　降水確率 <b>${d.pop ?? '-'}%</b>　${windName(d.dir)} 最大${d.wind ?? '-'}m/s${(d.pop ?? 0) >= 50 ? '　<b class="umb">☂ 傘を持っていこう</b>' : ''}</div>
+    ${hrs ? `<div class="wx-hours" id="wxHours" aria-label="時間ごとの天気（${esc(S.location?.name || '')}）">${hrs}</div>` : '<p class="wx-place">時間ごとの予報はありません。</p>'}`;
+  const strip = $('#wxHours');
+  if (strip && which === 'tomorrow' && strip.children[6]) strip.scrollLeft = strip.children[6].offsetLeft - strip.children[0].offsetLeft;
 }
 
 function renderLists() {
@@ -643,17 +718,17 @@ function renderLists() {
 
 function renderCalendar() {
   const [a, b] = range();
-  $('#calTitle').textContent = view === 'week' ? `${md(a)} 〜 ${md(b)}` : `${anchor.getFullYear()}年${anchor.getMonth() + 1}月`;
+  $('#calTitle').textContent = view !== 'month' ? `${md(a)} 〜 ${md(b)}` : `${anchor.getFullYear()}年${anchor.getMonth() + 1}月`;
   $$('[data-view]').forEach(x => x.setAttribute('aria-pressed', x.dataset.view === view));
-  $('#calBody').innerHTML = view === 'week' ? renderWeek() : renderMonth();
+  $('#calBody').innerHTML = view === 'month' ? renderMonth() : renderWeek(spanDays());
 }
 function dayClass(d, extra = []) {
   const ds = ymd(d), wd = d.getDay(), hol = S.features.holiday ? holidayOn(ds) : '';
   return { ds, hol, cls: [...extra, ds === ymd(today()) && 'is-today', (wd === 0 || hol) && 'sun', wd === 6 && !hol && 'sat'].filter(Boolean).join(' ') };
 }
-function renderWeek() {
-  let h = '<div class="week">';
-  for (let i = 0; i < 7; i++) {
+function renderWeek(n = 7) {
+  let h = `<div class="week${n > 7 ? ' two' : ''}">`;
+  for (let i = 0; i < n; i++) {
     const d = addDays(anchor, i);
     const { ds, hol, cls } = dayClass(d, ['day']);
     const evs = eventsOn(ds);
@@ -1187,23 +1262,28 @@ $('#lsCancel').addEventListener('click', () => { aborted = true; if (rec) rec.ab
 $('#prev').addEventListener('click', () => { shift(-1); });
 $('#next').addEventListener('click', () => { shift(1); });
 $('#todayBtn').addEventListener('click', () => {
-  anchor = view === 'week' ? today() : new Date(today().getFullYear(), today().getMonth(), 1);
+  anchor = view !== 'month' ? today() : new Date(today().getFullYear(), today().getMonth(), 1);
   renderCalendar(); loadEvents();
 });
 function shift(dir) {
-  anchor = view === 'week' ? addDays(anchor, 7 * dir) : new Date(anchor.getFullYear(), anchor.getMonth() + dir, 1);
+  anchor = view !== 'month' ? addDays(anchor, spanDays() * dir) : new Date(anchor.getFullYear(), anchor.getMonth() + dir, 1);
   renderCalendar(); loadEvents();
 }
 $$('[data-view]').forEach(b => b.addEventListener('click', () => {
   if (view === b.dataset.view) return;
+  const prev = view;
   view = b.dataset.view;
-  const base = (view === 'month') ? anchor : (anchor.getMonth() === today().getMonth() && anchor.getFullYear() === today().getFullYear() ? today() : anchor);
-  anchor = view === 'week' ? base : new Date(base.getFullYear(), base.getMonth(), 1);
+  if (view === 'month') anchor = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  else if (prev === 'month') anchor = (anchor.getMonth() === today().getMonth() && anchor.getFullYear() === today().getFullYear()) ? today() : anchor;
   S.view = view; saveSettings();
   renderCalendar(); loadEvents();
 }));
 $('#addBtn').addEventListener('click', () => openEditor({}));
 
+$('#weatherBox').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-wxday]');
+  if (b) { wxDay = b.dataset.wxday; renderWeather(); }
+});
 $('#listTabs').addEventListener('click', ev => {
   const b = ev.target.closest('[data-list]');
   if (b) { activeList = b.dataset.list; renderLists(); }
@@ -1289,10 +1369,13 @@ window.addEventListener('appinstalled', () => {
 /* ========== 定期更新 ========== */
 function tick() {
   renderClock();
+  const hr = new Date().getHours();
+  if (hr !== lastHour) { lastHour = hr; renderWeather(); }
   const d = ymd(today());
   if (d !== lastDay) {
     lastDay = d;
-    if (view === 'week') anchor = today();
+    wxDay = null;
+    if (view !== 'month') anchor = today();
     loadEvents(); loadWeather();
   }
 }
