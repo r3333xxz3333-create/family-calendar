@@ -341,6 +341,7 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const fromYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const weekStart = d => addDays(d, -d.getDay()); // カレンダーはいつも日曜はじまり
 const md = d => `${d.getMonth() + 1}月${d.getDate()}日`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -391,7 +392,7 @@ const live = (cfg = S) => !!(cfg.apiUrl && cfg.token);
 const VIEWS = ['week', '2w', 'month'];
 let view = VIEWS.includes(S.view) ? S.view : 'week';
 const spanDays = () => view === '2w' ? 14 : 7;
-let anchor = view !== 'month' ? today() : new Date(today().getFullYear(), today().getMonth(), 1);
+let anchor = view !== 'month' ? weekStart(today()) : new Date(today().getFullYear(), today().getMonth(), 1);
 let events = [];
 let lists = { shopping: [], todo: [] };
 let activeList = 'shopping';
@@ -1289,7 +1290,7 @@ $('#lsCancel').addEventListener('click', () => { aborted = true; if (rec) rec.ab
 $('#prev').addEventListener('click', () => { shift(-1); });
 $('#next').addEventListener('click', () => { shift(1); });
 $('#todayBtn').addEventListener('click', () => {
-  anchor = view !== 'month' ? today() : new Date(today().getFullYear(), today().getMonth(), 1);
+  anchor = view !== 'month' ? weekStart(today()) : new Date(today().getFullYear(), today().getMonth(), 1);
   renderCalendar(); loadEvents();
 });
 function shift(dir) {
@@ -1300,8 +1301,12 @@ $$('[data-view]').forEach(b => b.addEventListener('click', () => {
   if (view === b.dataset.view) return;
   const prev = view;
   view = b.dataset.view;
-  if (view === 'month') anchor = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
-  else if (prev === 'month') anchor = (anchor.getMonth() === today().getMonth() && anchor.getFullYear() === today().getFullYear()) ? today() : anchor;
+  if (view === 'month') {
+    const t = today(), end = addDays(anchor, (prev === '2w' ? 14 : 7) - 1);
+    const ref = prev !== 'month' && anchor <= t && t <= end ? t : anchor; // 今日を含む週なら今日の月を出す
+    anchor = new Date(ref.getFullYear(), ref.getMonth(), 1);
+  }
+  else if (prev === 'month') anchor = (anchor.getMonth() === today().getMonth() && anchor.getFullYear() === today().getFullYear()) ? weekStart(today()) : weekStart(anchor);
   S.view = view; saveSettings();
   renderCalendar(); loadEvents();
 }));
@@ -1408,7 +1413,7 @@ function tick() {
   if (d !== lastDay) {
     lastDay = d;
     wxDay = null;
-    if (view !== 'month') anchor = today();
+    if (view !== 'month') anchor = weekStart(today());
     loadEvents(); loadWeather();
   }
 }
