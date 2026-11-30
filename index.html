@@ -135,10 +135,19 @@ li.done .txt{text-decoration:line-through; color:var(--muted)}
 .pill:disabled{opacity:.5}
 .pill.ic{display:inline-flex; align-items:center; gap:6px; padding:0 14px}
 .pill.ic svg{width:18px; height:18px; flex:none}
+.actions{flex-wrap:wrap; justify-content:flex-end}
+.actions>*{flex:none}
+@media (max-width:640px){ .actions{justify-content:center} }
+.sync{font-variant-numeric:tabular-nums; font-weight:500; font-size:.9rem; color:var(--muted)}
+.sync.err{color:var(--sun); border-color:var(--sun)}
+.sync.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){ .sync.busy svg{animation:none} }
 @media (max-width:640px){
   .actions{flex-wrap:wrap; justify-content:center; gap:6px}
   .pill.ic{width:44px; padding:0; justify-content:center}
   .pill.ic .lbl{display:none}
+  .pill.ic.sync{width:auto; padding:0 12px}
 }
 .seg{display:inline-flex; border:1px solid var(--line); border-radius:999px; padding:3px; background:var(--bg)}
 .seg button{border:0; background:none; height:38px; padding:0 16px; border-radius:999px; font-weight:700; color:var(--muted)}
@@ -294,6 +303,7 @@ body.has-mic .week.two .day:nth-child(-n+7){padding-bottom:14px}
         <div class="seg" role="group" aria-label="表示の切り替え">
           <button type="button" data-view="week">週</button><button type="button" data-view="2w">2週</button><button type="button" data-view="month">月</button>
         </div>
+        <button type="button" class="pill ic sync" id="reloadBtn" aria-label="読み込み直す" title="最新の予定を読み込み直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span id="syncText">読み込み</span></button>
         <button type="button" class="pill strong" id="addBtn">＋ 追加</button>
         <button type="button" class="pill ic" id="installBtn" data-install hidden aria-label="インストール" title="この端末にアプリとしてインストール">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">インストール</span>
@@ -391,6 +401,7 @@ let lastHour = new Date().getHours();
 let todayHol = '';
 let lastDay = ymd(today());
 let loadSeq = 0;
+let lastSync = null, syncError = '', syncing = 0;
 let triedGps = false;
 
 /* ========== 裏方（Apps Script）との通信 ========== */
@@ -456,18 +467,34 @@ async function loadEvents() {
   if (!live()) {
     events = demoEvents();
   } else {
+    syncing++; renderSync();
     try {
       const r = await api('events', { from: ymd(a), to: ymd(b), work: S.features.work, holiday: S.features.holiday });
       if (seq !== loadSeq) return;
       events = r.events || [];
+      lastSync = new Date(); syncError = '';
     } catch (e) {
-      if (seq === loadSeq) toast('予定を読み込めませんでした。' + e.message);
+      if (seq === loadSeq) { syncError = e.message; toast('予定を読み込めませんでした。' + e.message); }
+    } finally {
+      syncing--; renderSync();
     }
   }
   const t = ymd(today());
   if (ymd(a) <= t && t <= ymd(b)) todayHol = holidayOn(t);
   renderCalendar();
   renderClock();
+}
+
+/* 読み込みボタン：最後に読み込めた時刻と、失敗したかどうかを出す */
+function renderSync() {
+  const b = $('#reloadBtn'), t = $('#syncText');
+  b.classList.toggle('busy', syncing > 0);
+  b.classList.toggle('err', !!syncError && !syncing);
+  if (syncing > 0) t.textContent = '読み込み中';
+  else if (!live()) t.textContent = 'お試し表示';
+  else if (syncError) t.textContent = '読み込めません';
+  else t.textContent = lastSync ? `${pad(lastSync.getHours())}:${pad(lastSync.getMinutes())} 更新` : '読み込み';
+  b.title = syncError ? '読み込めませんでした：' + syncError + '（押すともう一度読み込みます）' : '最新の予定を読み込み直す';
 }
 
 async function addEvent(ev) {
@@ -802,7 +829,7 @@ function applyTheme() {
 }
 function renderAll() {
   applyTheme(); applyFeatures();
-  renderClock(); renderWeather(); renderLists(); renderCalendar();
+  renderClock(); renderWeather(); renderLists(); renderCalendar(); renderSync();
 }
 
 /* ========== 画面をつけたままにする ========== */
@@ -1279,6 +1306,12 @@ $$('[data-view]').forEach(b => b.addEventListener('click', () => {
   renderCalendar(); loadEvents();
 }));
 $('#addBtn').addEventListener('click', () => openEditor({}));
+$('#reloadBtn').addEventListener('click', async () => {
+  if (syncing) return;
+  if (!live()) { toast('お試し表示です。設定で Google カレンダーと接続すると読み込めます'); return; }
+  await Promise.all([loadEvents(), loadLists(), loadWeather()]);
+  if (!syncError) toast('最新の予定を読み込みました');
+});
 
 $('#weatherBox').addEventListener('click', ev => {
   const b = ev.target.closest('[data-wxday]');
