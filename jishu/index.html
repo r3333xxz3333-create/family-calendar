@@ -487,7 +487,7 @@ function leaveLandscape() {
 }
 function openBig(st, i) {
   if (!st) return;
-  tryLandscape();
+  if (st.kind === 'e') tryLandscape(); else leaveLandscape(); // 横画面にするのは英単語だけ。漢字・算数は縦のまま
   bigSt = st; bigI = i; $('#big').hidden = false; document.body.style.overflow = 'hidden';
   $('#big').classList.toggle('mm', st.kind === 'm' || st.kind === 'w');
   $('#bigq').innerHTML = st.prompt; $('#bigbox').className = 'bigbox' + padCls(st.kind);
