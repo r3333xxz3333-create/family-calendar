@@ -1542,6 +1542,25 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" style="text-align:center;opacity:.6;margin:16px 0">12月18日 夜の版2（書き順の数字を赤に）</p>
+<p class="hint" id="ver" data-ver="20261218-3" style="text-align:center;opacity:.6;margin:16px 0">12月18日 夜の版3（新しい版を自動で読みこむ）</p>
+<script>
+/* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
+(function () {
+  try {
+    if (!/github\.io$/.test(location.hostname)) return;
+    const mine = document.getElementById('ver').dataset.ver;
+    fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})
+      .then(r => r.ok ? r.text() : '')
+      .then(t => {
+        const m = t.match(/data-ver="([\w-]+)"/);
+        if (!m || m[1] === mine) return;
+        const k = 'jishu-ver-tried-' + m[1];
+        if (sessionStorage.getItem(k)) return; // 同じ版へは1回だけ（くり返し読みなおさない）
+        sessionStorage.setItem(k, '1');
+        location.replace(location.pathname + '?v=' + m[1] + location.hash);
+      }).catch(() => {});
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
