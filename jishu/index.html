@@ -414,12 +414,16 @@ const resultOf = a => a.grade || a.auto || '';
 function inkColor() { return getComputedStyle(document.body).color || '#1b2440'; }
 const LW = {big:0.025, bigWide:0.05, pad:0.04, padWide:0.05, mini:0.045, miniWide:0.05, rule:0.024, memo:0.014};
 const lwOf = (kind, big) => kind === 'k' ? (big ? LW.big : LW.pad) : kind === 'w' ? LW.rule : kind === 'm' ? LW.memo : (big ? LW.bigWide : LW.padWide);
+// CSSの色（light-dark(...) を含む）を、キャンバスで使える色に直す
+function cssColor(name, fb) {
+  try { const e = document.createElement('span'); e.style.color = 'var(' + name + ')'; e.style.display = 'none'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c && !/light-dark|var\(/.test(c) ? c : fb; } catch (er) { return fb; }
+}
 function drawNums(cv, strokes, sv) {
   const [w, h] = fitCanvas(cv), g = cv.getContext('2d'), k = sv === 3 ? 3 : 2;
-  g.font = '700 ' + Math.round(h * 0.13) + 'px sans-serif'; g.fillStyle = getComputedStyle(document.body).getPropertyValue('--red') || '#d9302a'; g.textBaseline = 'bottom';
+  g.font = '700 ' + Math.round(h * 0.13) + 'px sans-serif'; g.fillStyle = cssColor('--red', '#d9302a'); g.textBaseline = 'bottom';
   const ss = (strokes || []).filter(st => st.length >= k), fs = h * 0.15;
   const pos = placeNums(ss.map(st => [st[0] / 1000 * w + fs * 0.35, st[1] / 1000 * h - fs * 0.1]), fs * 0.75);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = fs * 0.22; g.strokeStyle = getComputedStyle(document.body).getPropertyValue('--bg') || '#fff'; g.lineJoin = 'round';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = fs * 0.22; g.strokeStyle = cssColor('--bg', '#ffffff'); g.lineJoin = 'round';
   ss.forEach((st, i) => { const [x, y] = pos[i]; g.strokeText(String(i + 1), x, y); g.fillText(String(i + 1), x, y); });
 }
 function fitCanvas(cv) {
@@ -1538,6 +1542,6 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" style="text-align:center;opacity:.6;margin:16px 0">12月18日 夜の版（横画面は英単語だけ）</p>
+<p class="hint" id="ver" style="text-align:center;opacity:.6;margin:16px 0">12月18日 夜の版2（書き順の数字を赤に）</p>
 </body>
 </html>
