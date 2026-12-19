@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>自主学習ノート</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d3f9a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="自主学習">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
 <meta name="claude:search" content="子どもの自主学習を記録するアプリ。まちがえた漢字や英単語を、次の日・3日後・1週間後に出し直す。漢字と英単語は画面に指で書き、おうちの人が○×で採点する。算数（約分・通分・分数のたし算ひき算・小数のかけ算わり算・文章題）は数字ボタンで答えて自動採点し、文で答える問題は手書きでおうちの人が採点する。プリントのチェックと1週間の記録も見られる、間隔反復の学習ノート。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1542,12 +1549,13 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261218-3" style="text-align:center;opacity:.6;margin:16px 0">12月18日 夜の版3（新しい版を自動で読みこむ）</p>
+<p class="hint" id="ver" data-ver="20261219-1" style="text-align:center;opacity:.6;margin:16px 0">12月19日の版（アプリの見た目）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
   try {
     if (!/github\.io$/.test(location.hostname)) return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', {scope: './'}).catch(() => {});
     const mine = document.getElementById('ver').dataset.ver;
     fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})
       .then(r => r.ok ? r.text() : '')
