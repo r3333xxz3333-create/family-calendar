@@ -396,6 +396,88 @@ async function loadAll() {
   loadedAt = new Date();
 }
 
+/* ---------- Claude からの追加（tsuika.json） ----------
+   Claude は、このフォルダの tsuika.json に「追加待ち」のまとまり（batch）を書くだけで、スプレッドシートには直接さわりません。
+   アプリは読みこみのたびにこのファイルを見て、まだ取りこんでいないまとまりを、手で「ことばを追加する」のと同じ形で記録に入れます。
+   ・ことばの id は「c-まとまりのid-番号」で毎回同じなので、2台が同時に取りこんでも同じ行に入るだけで、二重になりません。
+   ・すでにある id は上書きしません（進み具合や答えはそのまま）。同じことばがもうあるときも、新しく作りません。
+   ・取りこんだまとまりは settings の 'tsuika' に記録するので、あとでことばを消しても、また入ってくることはありません。
+   ・ファイルは公開のリポジトリにあるので、中身は問題だけにします（名前・学校・点数などは書きません）。 */
+const TSUIKA_URL = 'tsuika.json';
+let tsuikaBusy = null;
+function nextWD(d) { let x = d; while (isWE(x)) x = addDays(x, 1); return x; }
+const tStr = (v, n) => typeof v === 'string' && v.trim() && v.length <= n ? v.trim() : '';
+function tsuikaItems(raw, type) {
+  const out = [], seen = new Set();
+  (Array.isArray(raw) ? raw : []).forEach((x, i) => {
+    if (!x || typeof x !== 'object') return;
+    const t = x.type || type;
+    let o = null;
+    if (t === 'k') { const a = tStr(x.a, 20), r = tStr(x.r, 40); if (a && r) { let s = tStr(x.s, 80); if (s && !s.includes(a)) s = ''; o = {type:'k', a, r, s}; } }
+    else if (t === 'e') { const a = tStr(x.a, 60), r = tStr(x.r, 60); if (a && r && /^[A-Za-z][A-Za-z '\-.?!,]*$/.test(a)) o = {type:'e', a, r, s:''}; }
+    else if (t === 'm') { const q = tStr(x.q, 400), ex = tStr(x.ex, 400); if (q && ex) o = {type:'m', q, ex}; }
+    if (!o) return;
+    const key = o.type + '|' + norm(o.type === 'm' ? o.q : o.a);
+    if (seen.has(key)) return; seen.add(key);
+    out.push({...o, n: i});
+  });
+  return out;
+}
+async function importTsuika() {
+  if (tsuikaBusy) return tsuikaBusy;
+  tsuikaBusy = (async () => {
+    let j;
+    try { const r = await fetch(TSUIKA_URL + '?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return 0; j = await r.json(); } catch (e) { return 0; }
+    const batches = (j && Array.isArray(j.batches)) ? j.batches : [];
+    const mark = S.settings.tsuika || {id:'tsuika', done:{}};
+    const done = {...(mark.done || {})};
+    const t = today(); let added = 0, changed = 0; const kanji = [];
+    for (const b of batches) {
+      if (!b || !/^[\w-]{1,40}$/.test(String(b.id || '')) || done[b.id]) continue;
+      if (b.from && String(b.from) > t) continue; // 出しはじめる日より前は、まだ取りこまない
+      const how = ['now', 'learn', 'cand'].includes(b.how) ? b.how : 'cand';
+      const src = tStr(b.src, 40) || jd(t) + ' 追加';
+      const list = tsuikaItems(b.items, b.type);
+      let start = /^\d{4}-\d{2}-\d{2}$/.test(String(b.start || '')) && b.start > t ? b.start : nextWD(addDays(t, 1));
+      start = nextWD(start);
+      const per = [1, 2, 3, 4, 5].includes(+b.per) ? +b.per : 0;
+      const learnDay = k => { let d = start, steps = per ? Math.floor(k / per) : 0; while (steps > 0) { d = addDays(d, 1); if (!isWE(d)) steps--; } return d; };
+      const writes = []; let li = 0;
+      for (const x of list) {
+        const id = 'c-' + b.id + '-' + x.n;
+        if (S.items[id]) continue;
+        const same = items().find(i => (x.type === 'm' ? i.kind === 'custom' && norm(i.q) === norm(x.q) : i.type === x.type && norm(i.a) === norm(x.a)));
+        if (same) {
+          // もうあることばは作り直さない。まちがえた字として来たときだけ、候補・覚えた字を出し直しに入れる
+          if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:addDays(t, 1)}; S.items[n.id] = n; writes.push(B.put('items', n)); changed++; }
+          else if (how === 'learn' && same.status === 'cand' && x.type !== 'm') { const n = {...same, status:'learn', learnOn:learnDay(li++), stage:0, due:''}; S.items[n.id] = n; writes.push(B.put('items', n)); changed++; }
+          continue;
+        }
+        let o;
+        if (x.type === 'm') o = {id, type:'m', kind:'custom', a:x.q, r:'答えの例：' + x.ex, q:x.q, ex:x.ex, s:'', src, status: how === 'cand' ? 'cand' : 'active', stage:0, due: how === 'cand' ? '' : addDays(t, 1), added:t};
+        else if (how === 'learn') o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status:'learn', learnOn:learnDay(li++), stage:0, due:'', added:t};
+        else o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status: how === 'now' ? 'active' : 'cand', stage:0, due: how === 'now' ? addDays(t, 1) : '', added:t};
+        o.by = 'claude';
+        S.items[id] = o; writes.push(B.put('items', o)); added++;
+        if (x.type === 'k') kanji.push(x.a);
+      }
+      try { await Promise.all(writes); } catch (e) { return added + changed; } // 保存できなかったら、取りこみ済みにしない（次に開いたとき続きから）
+      done[b.id] = {d:t, n:list.length};
+    }
+    const keys = Object.keys(done);
+    if (keys.length !== Object.keys(mark.done || {}).length) {
+      const m = {id:'tsuika', done};
+      S.settings.tsuika = m;
+      try { await B.put('settings', m); } catch (e) {}
+    }
+    if (kanji.length) soFetch(kanji.join(''));
+    if (added + changed) toast('問題が ' + (added + changed) + ' こ追加されました');
+    return added + changed;
+  })();
+  try { return await tsuikaBusy; } finally { tsuikaBusy = null; }
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(0), ms))]);
+
 /* ---------- データの見方 ---------- */
 const items = () => Object.values(S.items);
 const answers = () => Object.values(S.answers);
@@ -1491,7 +1573,7 @@ async function tryPin() {
 $('#pinbtn').addEventListener('click', tryPin);
 $('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
 $('#lockbtn').addEventListener('click', () => { unlocked = false; location.hash = '#kyou'; render(); });
-$('#refresh').addEventListener('click', async () => { try { await loadAll(); ensureMath(); resetRev(); mathKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
+$('#refresh').addEventListener('click', async () => { try { await loadAll(); await withTimeout(importTsuika(), 5000); ensureMath(); resetRev(); mathKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
 $('#resetdemo').addEventListener('click', async () => { local.reset(); resetRev(); mathKey = ''; MS.math = null; MS.rev = null; sel.clear(); await loadAll(); ensureMath(); render(); toast('はじめからにしました'); });
 window.addEventListener('hashchange', () => { render(); });
 document.addEventListener('toggle', e => { if (e.target.open) paintMinis(e.target); }, true);
@@ -1499,7 +1581,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !API) return;
   if (['k', 'e', 't', 'l', 'p'].some(q => RQ[q] && RQ[q].pad && RQ[q].pad.order.length)) return;
   if ([MS.rev, MS.math].some(s => s && s.step === 'q' && (s.vals.some(Boolean) || (s.pad && s.pad.order.length)))) return;
-  try { await loadAll(); render(); } catch (x) {}
+  try { await loadAll(); await withTimeout(importTsuika(), 5000); render(); } catch (x) {}
 });
 
 $('#connbtn').addEventListener('click', () => { $('#conncard').hidden = false; $('#connurl').focus(); });
@@ -1539,6 +1621,7 @@ $('#connoff').addEventListener('click', () => {
     return;
   }
   clearTimeout(slow);
+  await withTimeout(importTsuika(), 5000);
   $('#load').hidden = true; $('#demo').hidden = !!API; $('#connset').hidden = !API;
   if (!API) {
     const real = ymd(new Date()), opts = [...Array(8)].map((_, i) => addDays(real, i));
@@ -1549,7 +1632,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261219-1" style="text-align:center;opacity:.6;margin:16px 0">12月19日の版（アプリの見た目）</p>
+<p class="hint" id="ver" data-ver="20261219-2" style="text-align:center;opacity:.6;margin:16px 0">12月19日の版2（Claudeからの追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
