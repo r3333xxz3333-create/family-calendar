@@ -164,6 +164,8 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .chip[aria-pressed=true]{border-color:var(--red);color:var(--red)}
 table{width:100%;border-collapse:collapse;font-size:15px}
 .msvg{display:block;width:100%;margin:8px auto 10px;border:1px solid var(--line);border-radius:8px}
+.tknet{display:block;width:100%;margin:6px auto;border:1px solid var(--line);border-radius:8px;touch-action:manipulation}
+.tkin{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .gsvg{display:block;width:100%;max-width:560px;margin:8px auto;color:var(--ink)}.gsvg.gpie{max-width:330px}
 table.gtab{width:auto;margin:8px auto}.gtab td,.gtab th{border:1px solid var(--line);text-align:center;padding:4px 8px;color:var(--ink);font-size:15px;white-space:nowrap}
 .pvt td,.pvt th{vertical-align:middle}.pvt tr.pvh td{background:var(--bg);font-size:14px}
@@ -1424,11 +1426,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','fbun','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','fbun','kaku','tenkai','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -1854,6 +1856,286 @@ function menHint(p) {
     ['底辺と、それに垂直（∟ のしるし）な高さの組をさがそう。三角形は ÷ 2 をわすれずに。', '平行四辺形は 底辺 × 高さ。ななめの辺は高さではないよ。', '底辺をのばした点線と、頂点からの点線が高さ。底辺には点線の部分を入れないよ。', '高さは図形の外にあってもいい。点線が高さだよ。',
      '平行な2つの辺が上底と下底。（上底 ＋ 下底）× 高さ ÷ 2。', '点線の2本が対角線。対角線 × 対角線 ÷ 2。', 'まん中の対角線で、上と下の2つの三角形に分けよう。どちらも底辺は対角線。', '底辺 × 高さ ÷ 2 ＝ 面積 だから、高さ ＝ 面積 × 2 ÷ 底辺。', '底辺 × 高さ ＝ 面積 だから、底辺 ＝ 面積 ÷ 高さ。', '高さが何倍になったか見よう。面積も同じだけ何倍になるよ。'][t]];
 }
+/* ---------- 角柱と円柱：解説プリント17（kaku＝数で答える、tenkai＝方眼をタップして展開図をかく） ---------- */
+const KKN = ['', '', '', '三', '四', '五', '六', '七', '八', '九', '十'];
+const kkName = n => KKN[n] + '角柱';
+const KK_TRI = [[3, 4, 5], [6, 8, 10], [5, 5, 6], [4, 4, 5], [5, 5, 8], [3, 3, 3], [6, 6, 6]];
+function genKaku() {
+  const k = 'kaku', t = ri(0, 9);
+  if (t <= 3 || t === 6 || t === 7 || t === 8) return {k, t, n: ri(3, 9)};
+  if (t === 4) { const c = ri(0, 2), h = ri(3, 12), y = Math.random() < 0.25 ? 1 : 0; // y=1 はたての長さ
+    if (c === 0) return {k, t, c, s: pick(KK_TRI), h, y};
+    if (c === 1) return {k, t, c, n: ri(5, 8), sa: ri(2, 9), h, y};
+    let a, b; do { a = ri(2, 9); b = ri(2, 9); } while (a === b); return {k, t, c, sa: a, sb: b, h, y}; }
+  if (t === 5) { const d = ri(2, 10), r = d % 2 === 0 && Math.random() < 0.5 ? 1 : 0; return {k, t, d, r, h: ri(3, 12), y: Math.random() < 0.25 ? 1 : 0}; }
+  return {k, t, d: ri(2, 12)};                                                   // t9：側面の横から直径
+}
+const kkPer = p => p.c === 0 ? p.s[0] + p.s[1] + p.s[2] : p.c === 1 ? p.n * p.sa : (p.sa + p.sb) * 2;
+const kkBase = p => p.c === 0 ? `3つの辺が ${p.s[0]}cm、${p.s[1]}cm、${p.s[2]}cm の三角形` : p.c === 1 ? `1辺が ${p.sa}cm の正${KKN[p.n]}角形` : `たて ${p.sa}cm、横 ${p.sb}cm の長方形`;
+const kkPS = p => p.c === 0 ? '三角柱' : p.c === 1 ? kkName(p.n) : '四角柱';
+const kkDS = p => p.r ? `半径 ${p.d / 2}cm` : `直径 ${p.d}cm`;
+function kakuQ(p) {
+  const t = p.t, N = kkName(p.n || 3);
+  if (t === 0) return `${N}の面の数は、ぜんぶでいくつですか。`;
+  if (t === 1) return `${N}の辺の数はいくつですか。`;
+  if (t === 2) return `${N}の頂点の数はいくつですか。`;
+  if (t === 3) return `${N}の側面の数はいくつですか。`;
+  if (t === 4) return `底面が${kkBase(p)}で、高さが ${p.h}cm の${kkPS(p)}があります。この${kkPS(p)}の展開図で、側面を1つの長方形にまとめてかくと、その長方形の${p.y ? 'たて' : '横'}の長さは何cm ですか。`;
+  if (t === 5) return `底面が${kkDS(p)}の円で、高さが ${p.h}cm の円柱があります。この円柱の展開図で、側面の長方形の${p.y ? 'たて' : '横'}の長さは何cm ですか。（円周率は 3.14）`;
+  if (t === 6) return `頂点の数が ${p.n * 2} の角柱は、何角柱ですか。`;
+  if (t === 7) return `面の数が ${p.n + 2} の角柱は、何角柱ですか。`;
+  if (t === 8) return `辺の数が ${p.n * 3} の角柱があります。この角柱の頂点の数はいくつですか。`;
+  return `円柱の展開図で、側面の長方形の横の長さが ${decS(p.d * 3140, 3)}cm でした。この円柱の底面の円の直径は何cm ですか。（円周率は 3.14）`;
+}
+function kakuAns(p) {
+  const t = p.t, n = p.n;
+  if (t === 0) return {f: 'dec', v: (n + 2) * 1000, unit: 'こ'};
+  if (t === 1) return {f: 'dec', v: n * 3000, unit: 'こ'};
+  if (t === 2) return {f: 'dec', v: n * 2000, unit: 'こ'};
+  if (t === 3) return {f: 'dec', v: n * 1000, unit: 'こ'};
+  if (t === 4) return {f: 'dec', v: (p.y ? p.h : kkPer(p)) * 1000, unit: 'cm'};
+  if (t === 5) return {f: 'dec', v: p.y ? p.h * 1000 : p.d * 3140, unit: 'cm'};
+  if (t === 6 || t === 7) return {f: 'dec', v: n * 1000, unit: '角柱'};
+  if (t === 8) return {f: 'dec', v: n * 2000, unit: 'こ'};
+  return {f: 'dec', v: p.d * 1000, unit: 'cm'};
+}
+function kakuExpl(p) {
+  const t = p.t, n = p.n, N = kkName(n || 3);
+  if (t === 0) return `底面が2つ、側面が ${n} つ。${n} ＋ 2 ＝ ${n + 2} で ${n + 2}こ。`;
+  if (t === 1) return `上の底面のまわりに ${n} 本、下の底面のまわりに ${n} 本、たての辺（高さ）が ${n} 本。${n} × 3 ＝ ${n * 3} で ${n * 3}こ。`;
+  if (t === 2) return `上の底面に ${n} こ、下の底面に ${n} こ。${n} × 2 ＝ ${n * 2} で ${n * 2}こ。`;
+  if (t === 3) return `側面の数は、底面の辺の数と同じ。${N}の底面は${KKN[n]}角形なので ${n}こ。`;
+  if (t === 4) return p.y ? `側面の長方形のたての長さは、角柱の高さと同じ。答えは ${p.h}cm。` : `側面の長方形の横の長さは、底面のまわりの長さと同じ。${p.c === 0 ? `${p.s[0]} ＋ ${p.s[1]} ＋ ${p.s[2]}` : p.c === 1 ? `${p.sa} × ${p.n}` : `（${p.sa} ＋ ${p.sb}）× 2`} ＝ ${kkPer(p)} で ${kkPer(p)}cm。高さの ${p.h}cm は横には使いません。`;
+  if (t === 5) return p.y ? `側面の長方形のたての長さは、円柱の高さと同じ。答えは ${p.h}cm。` : `側面の長方形の横の長さは、底面の円周と同じ。円周 ＝ 直径 × 3.14。${p.r ? `半径 ${p.d / 2}cm なので直径は ${p.d}cm。` : ''}${p.d} × 3.14 ＝ ${decS(p.d * 3140, 3)} で ${decS(p.d * 3140, 3)}cm。`;
+  if (t === 6) return `頂点の数は 底面の辺の数 × 2。${n * 2} ÷ 2 ＝ ${n} なので、底面は${KKN[n]}角形。答えは${N}。`;
+  if (t === 7) return `面の数は 側面の数 ＋ 2。${n + 2} − 2 ＝ ${n} なので、側面が ${n} つで底面は${KKN[n]}角形。答えは${N}。`;
+  if (t === 8) return `辺の数は 底面の辺の数 × 3。${n * 3} ÷ 3 ＝ ${n} で${N}。頂点の数は ${n} × 2 ＝ ${n * 2} で ${n * 2}こ。`;
+  return `側面の横の長さ ＝ 底面の円周 ＝ 直径 × 3.14。だから 直径 ＝ ${decS(p.d * 3140, 3)} ÷ 3.14 ＝ ${p.d} で ${p.d}cm。`;
+}
+function kakuHint(p) {
+  const t = p.t;
+  const W = [[2, 'ポイント4と例題3'], [2, 'ポイント4と例題3'], [2, 'ポイント4と例題3'], [2, 'ポイント4と例題3'], [4, 'ポイント8と例題7'], [5, 'ポイント9と例題9'], [2, 'ポイント4と例題4'], [2, 'ポイント4と例題4'], [2, 'ポイント4と例題4'], [5, 'ポイント9と例題10']][t];
+  const H = ['底面が2つと、側面がいくつあるかな。', '辺は、上の底面のまわり・下の底面のまわり・たての辺の3組。', '頂点は、上の底面と下の底面にあるよ。', '側面は、底面の1つの辺に1つずつあるよ。',
+    p.y ? '長方形のたては、角柱のどの長さと同じかな。' : '側面をつなげた長方形の横は、底面のまわりをぐるっと1周した長さ。',
+    p.y ? '長方形のたては、円柱のどの長さと同じかな。' : `側面の横は、底面の円のまわり（円周）と同じ。円周 ＝ 直径 × 3.14${p.r ? '。半径を直径になおしてね' : ''}。`,
+    '頂点の数 ＝ 底面の辺の数 × 2。逆にたどろう。', '面の数 ＝ 側面の数 ＋ 2。逆にたどろう。', 'まず何角柱かを考えよう。辺の数 ＝ 底面の辺の数 × 3。', '円周 ＝ 直径 × 3.14 だから、直径 ＝ 円周 ÷ 3.14。'][t];
+  return [hLoc('kaku', W[0], W[1]), H];
+}
+
+/* 見取図（角柱は斜めから見た形、見えない辺は点線） */
+function kkMitori(B, h, labs, al) {
+  const c = 0.42, s = 0.32, n = B.length, V = [];
+  B.forEach(q => V.push([q[0] + q[1] * c, q[1] * s])); B.forEach(q => V.push([q[0] + q[1] * c, q[1] * s + h]));
+  const F = [B.map((_, i) => n - 1 - i), B.map((_, i) => n + i)];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; F.push([i, j, n + j, n + i]); }
+  const front = F.map(f => { let a = 0; f.forEach((v, i) => { const P = V[v], Q = V[f[(i + 1) % f.length]]; a += P[0] * Q[1] - Q[0] * P[1]; }); return a > 1e-9; });
+  const E = {}; F.forEach((f, fi) => f.forEach((v, i) => { const w = f[(i + 1) % f.length], key = Math.min(v, w) + '-' + Math.max(v, w); E[key] = (E[key] || false) || front[fi]; }));
+  const items = [];
+  F.forEach((f, fi) => { if (front[fi]) items.push(['poly', f.map(v => V[v]), fi === 1 ? '#bfe0f2' : '#d6ecf8']); });
+  Object.keys(E).forEach(key => { const [a, b] = key.split('-').map(Number); items.push(['line', V[a], V[b], !E[key]]); });
+  (labs || []).forEach(L => items.push(['lab', V[L[0]], V[L[1]], L[2], L[3]]));
+  return menFig({al: al || '見取図', items});
+}
+function kkMitoriOf(p) {
+  if (p.t === 0) return kkMitori([[0, 0], [p.ta, 0], [p.ta, p.tb], [0, p.tb]], p.h, [[0, 1, p.ta + 'cm', 1], [1, 2, p.tb + 'cm', 1], [0, 4, p.h + 'cm', -1]], '直方体');
+  return kkMitori([[0, 0], [4, 0], [0, 3]], p.h, [[0, 1, '4cm', 1], [3, 5, '3cm', -1], [0, 3, p.h + 'cm', -1]], '三角柱');
+}
+function kkCylSvg(d, h, lab) { // 円柱の見取図
+  const u = Math.min(26, 150 / h, 160 / d), r = d / 2 * u, e = r * 0.32, W = d * u + 120, H = h * u + e * 2 + 40, x0 = 60, y0 = 26 + e, y1 = y0 + h * u, cx = x0 + r;
+  return `<svg class="msvg" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" style="max-width:${W.toFixed(0)}px" role="img" aria-label="円柱"><rect width="${W.toFixed(0)}" height="${H.toFixed(0)}" rx="8" fill="#fff"/>`
+    + `<path d="M${x0} ${y0} L${x0} ${y1} A${r} ${e} 0 0 0 ${x0 + 2 * r} ${y1} L${x0 + 2 * r} ${y0}" fill="#d6ecf8" stroke="#222" stroke-width="1.5"/><path d="M${x0} ${y1} A${r} ${e} 0 0 1 ${x0 + 2 * r} ${y1}" fill="none" stroke="#222" stroke-width="1.5" stroke-dasharray="5,4"/>`
+    + `<ellipse cx="${cx}" cy="${y0}" rx="${r}" ry="${e}" fill="#bfe0f2" stroke="#222" stroke-width="1.5"/><line x1="${cx}" y1="${y0}" x2="${x0 + 2 * r}" y2="${y0}" stroke="#222" stroke-width="1.2"/><circle cx="${cx}" cy="${y0}" r="2.5" fill="#222"/>`
+    + `<text x="${cx + r / 2}" y="${y0 - e - 6}" font-size="14" font-weight="600" text-anchor="middle">${esc(lab)}</text><text x="${x0 + 2 * r + 8}" y="${(y0 + y1) / 2 + 5}" font-size="15" font-weight="600">${h}cm</text></svg>`;
+}
+
+/* ---- 展開図の判定：面のつながりの全域木をぜんぶひらいて、方眼の点にのる・重ならない形を集める ---- */
+function tkFaces(p) {
+  const B = p.t === 0 ? [[0, 0], [p.ta, 0], [p.ta, p.tb], [0, p.tb]] : [[0, 0], [4, 0], [0, 3]], n = B.length, F = [{v: B.map((_, i) => i), q: B}, {v: B.map((_, i) => n + i), q: B}];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n, L = Math.hypot(B[j][0] - B[i][0], B[j][1] - B[i][1]); F.push({v: [i, j, n + j, n + i], q: [[0, 0], [L, 0], [L, p.h], [0, p.h]]}); }
+  return F;
+}
+function tkAdj(F) { // [面a, 面b, 頂点u, 頂点v]
+  const E = [], pr = f => f.v.map((v, i) => [v, f.v[(i + 1) % f.v.length]]);
+  for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length; b++) pr(F[a]).forEach(([u, v]) => { if (pr(F[b]).some(([x, y]) => (x === u && y === v) || (x === v && y === u))) E.push([a, b, u, v]); });
+  return E;
+}
+function tkUnfold(F, tree, root) {
+  const pos = {}, P = {}; pos[root] = F[root].q.map(q => q.slice()); F[root].v.forEach((v, i) => { (P[root] = P[root] || {})[v] = pos[root][i]; });
+  const done = new Set([root]), st = [root];
+  while (st.length) {
+    const a = st.pop();
+    tree.forEach(([x, y, u, v]) => {
+      const b = x === a ? y : y === a ? x : -1; if (b < 0 || done.has(b)) return;
+      const pu = P[a][u], pv = P[a][v], fb = F[b], iu = fb.v.indexOf(u), iv = fb.v.indexOf(v), qu = fb.q[iu], qv = fb.q[iv];
+      const an = Math.atan2(pv[1] - pu[1], pv[0] - pu[0]) - Math.atan2(qv[1] - qu[1], qv[0] - qu[0]), cs = Math.cos(an), sn = Math.sin(an);
+      let Q = fb.q.map(q => { const x0 = q[0] - qu[0], y0 = q[1] - qu[1]; return [pu[0] + x0 * cs - y0 * sn, pu[1] + x0 * sn + y0 * cs]; });
+      const side = r => (pv[0] - pu[0]) * (r[1] - pu[1]) - (pv[1] - pu[1]) * (r[0] - pu[0]);
+      const cen = A => [A.reduce((s, r) => s + r[0], 0) / A.length, A.reduce((s, r) => s + r[1], 0) / A.length];
+      if (side(cen(Q)) * side(cen(pos[a])) > 0) { const dx = pv[0] - pu[0], dy = pv[1] - pu[1], L2 = dx * dx + dy * dy; Q = Q.map(r => { const t = ((r[0] - pu[0]) * dx + (r[1] - pu[1]) * dy) / L2, fx = pu[0] + t * dx, fy = pu[1] + t * dy; return [2 * fx - r[0], 2 * fy - r[1]]; }); }
+      pos[b] = Q; P[b] = {}; fb.v.forEach((w, i) => { P[b][w] = Q[i]; }); done.add(b); st.push(b);
+    });
+  }
+  return F.map((_, i) => pos[i]);
+}
+function tkInside(q, A) { let o = false; for (let i = 0, j = A.length - 1; i < A.length; j = i++) { const a = A[i], b = A[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) o = !o; } return o; }
+function tkOverlap(pos) {
+  const bb = A => [Math.min(...A.map(r => r[0])), Math.max(...A.map(r => r[0])), Math.min(...A.map(r => r[1])), Math.max(...A.map(r => r[1]))];
+  for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) {
+    const a = bb(pos[i]), b = bb(pos[j]), x0 = Math.max(a[0], b[0]), x1 = Math.min(a[1], b[1]), y0 = Math.max(a[2], b[2]), y1 = Math.min(a[3], b[3]);
+    if (x1 - x0 < 1e-9 || y1 - y0 < 1e-9) continue;
+    for (let x = x0 + 0.0913; x < x1; x += 0.2371) for (let y = y0 + 0.0577; y < y1; y += 0.2293) if (tkInside([x, y], pos[i]) && tkInside([x, y], pos[j])) return true;
+  }
+  return false;
+}
+function tkSteps(segs) { // 線を、方眼の点から点への いちばん短い区切りに分ける
+  const S = new Set();
+  segs.forEach(([x1, y1, x2, y2]) => { const dx = x2 - x1, dy = y2 - y1, g = gcd(Math.abs(dx), Math.abs(dy)); if (!g) return; const sx = dx / g, sy = dy / g;
+    for (let k = 0; k < g; k++) { const a = [x1 + sx * k, y1 + sy * k], b = [x1 + sx * (k + 1), y1 + sy * (k + 1)]; S.add(a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? a.concat(b).join(',') : b.concat(a).join(',')); } });
+  return S;
+}
+function tkKey(S) {
+  const L = [...S].map(s => s.split(',').map(Number)); if (!L.length) return '';
+  const T = [[1, 0, 0, 1], [-1, 0, 0, 1], [1, 0, 0, -1], [-1, 0, 0, -1], [0, 1, 1, 0], [0, -1, 1, 0], [0, 1, -1, 0], [0, -1, -1, 0]];
+  let best = null;
+  T.forEach(([a, b, c, d]) => {
+    const M = L.map(([x1, y1, x2, y2]) => [a * x1 + b * y1, c * x1 + d * y1, a * x2 + b * y2, c * x2 + d * y2]);
+    const mx = Math.min(...M.map(m => Math.min(m[0], m[2]))), my = Math.min(...M.map(m => Math.min(m[1], m[3])));
+    const k = M.map(([x1, y1, x2, y2]) => { const A = [x1 - mx, y1 - my], B = [x2 - mx, y2 - my]; return (A[0] < B[0] || (A[0] === B[0] && A[1] < B[1]) ? A.concat(B) : B.concat(A)).join(','); }).sort().join('|');
+    if (best === null || k < best) best = k;
+  });
+  return best;
+}
+const TKC = {};
+function tkNets(p) {
+  const id = p.t + ':' + p.ta + ',' + p.tb + ',' + p.h; if (TKC[id]) return TKC[id];
+  const F = tkFaces(p), E = tkAdj(F), m = F.length - 1, full = new Set(), out = new Set(); let std = null;
+  const comb = (st, ch) => {
+    if (ch.length === m) {
+      const par = F.map((_, i) => i), fd = i => par[i] === i ? i : (par[i] = fd(par[i]));
+      for (const e of ch) { const a = fd(E[e][0]), b = fd(E[e][1]); if (a === b) return; par[a] = b; }
+      const tr = ch.map(e => E[e]), pos = tkUnfold(F, tr, 2);
+      if (pos.some(A => A.some(r => Math.abs(r[0] - Math.round(r[0])) > 1e-6 || Math.abs(r[1] - Math.round(r[1])) > 1e-6))) return;
+      const R = pos.map(A => A.map(r => [Math.round(r[0]), Math.round(r[1])]));
+      if (tkOverlap(R)) return;
+      const cnt = {}, all = [];
+      R.forEach(A => A.forEach((r, i) => { const q = A[(i + 1) % A.length]; tkSteps([[r[0], r[1], q[0], q[1]]]).forEach(s => { cnt[s] = (cnt[s] || 0) + 1; all.push(s); }); }));
+      full.add(tkKey(new Set(all))); out.add(tkKey(new Set(Object.keys(cnt).filter(s => cnt[s] === 1))));
+      return;
+    }
+    for (let e = st; e < E.length; e++) comb(e + 1, ch.concat(e));
+  };
+  comb(0, []);
+  // 教科書でよく見る形（側面を横にならべ、いちばん左の側面の上と下に底面）
+  const n = F.length - 2, tr = []; for (let i = 0; i < n - 1; i++) tr.push(E.find(e => e[0] === 2 + i && e[1] === 3 + i));
+  tr.push(E.find(e => e[0] === 0 && e[1] === 2), E.find(e => e[0] === 1 && e[1] === 2));
+  std = tkUnfold(F, tr, 2).map(A => A.map(r => [Math.round(r[0]), Math.round(r[1])]));
+  return (TKC[id] = {full, out, std});
+}
+const TKP = {0: {W: 15, H: 16}, 1: {W: 15, H: 16}, 2: {W: 16, H: 15}};
+const TKY = 5; // 円柱の長方形の上の辺の位置（方眼の目もり）
+function genTenkai() {
+  const k = 'tenkai', t = pick([0, 0, 1, 1, 2]);
+  if (t === 0) { if (Math.random() < 0.2) { const a = ri(2, 3); return {k, t, ta: a, tb: a, h: a}; } let a, b, h; do { a = ri(2, 4); b = ri(1, 3); h = ri(2, 4); } while (a === b && b === h); return {k, t, ta: a, tb: b, h}; }
+  if (t === 1) return {k, t, ta: 4, tb: 3, h: ri(2, 5)};
+  const d = ri(2, 4); return {k, t, d, r: d % 2 === 0 && Math.random() < 0.5 ? 1 : 0, h: ri(3, 5)};
+}
+function tenkaiQ(p) {
+  if (p.t === 0) return kkMitoriOf(p) + `${p.ta === p.tb && p.tb === p.h ? '立方体' : '直方体（四角柱）'}の展開図を、下の方眼にかきましょう。方眼の1目もりは 1cm です。`;
+  if (p.t === 1) return kkMitoriOf(p) + `底面が直角三角形（3つの辺が 3cm、4cm、5cm）で、高さが ${p.h}cm の三角柱の展開図を、下の方眼にかきましょう。方眼の1目もりは 1cm です。`;
+  return kkCylSvg(p.d, p.h, kkDS(p)) + `底面が${kkDS(p)}の円で、高さが ${p.h}cm の円柱の展開図をつくります。側面の長方形（横 ${decS(p.d * 3140, 3)}cm、たて ${p.h}cm）はかいてあります。底面の円の大きさをえらんで、長方形の上と下につけましょう。`;
+}
+function tenkaiAns(p) { return {f: 'net'}; }
+function tkMsg(p, v) {
+  if (p.t === 2) {
+    if (!v[0]) return '円の大きさをえらぼう';
+    if (!v[1] || !v[2]) return '円を長方形の上と下に1つずつつけよう';
+    return '';
+  }
+  const segs = v.map(s => s.split(',').map(Number)), S = tkSteps(segs);
+  if (!S.size) return '方眼の点をタップして、線をかこう';
+  const deg = {}; S.forEach(s => { const q = s.split(','); [q[0] + ',' + q[1], q[2] + ',' + q[3]].forEach(k => { deg[k] = (deg[k] || 0) + 1; }); });
+  if (Object.values(deg).some(x => x === 1)) return '線がとちゅうで切れているところがあるよ。はしがつながっていない点を見てね';
+  if (tkNets(p).out.has(tkKey(S)) && !tkNets(p).full.has(tkKey(S))) return 'まわりの線はかけたね。面と面のさかい目（おり目）の線もかこう';
+  return '';
+}
+function tkJudge(p, v) {
+  const m = tkMsg(p, v); if (m) return ['retry', m];
+  if (p.t === 2) return [+v[0] === p.d ? 'ok' : 'ng'];
+  return [tkNets(p).full.has(tkKey(tkSteps(v.map(s => s.split(',').map(Number))))) ? 'ok' : 'ng'];
+}
+/* 方眼の図（入力用・答え用） */
+function tkGridSvg(W, H, body, o) {
+  const u = 24, m = 14, act = o.act ? ` data-act="ntap" data-c="${o.c}"` : '';
+  let s = `<svg class="tknet${o.act ? ' tkin' : ''}" viewBox="0 0 ${W * u + 2 * m} ${H * u + 2 * m}"${o.mw ? ` style="max-width:${o.mw}px"` : ''}${act} role="img" aria-label="${esc(o.al || '方眼')}"><rect width="${W * u + 2 * m}" height="${H * u + 2 * m}" rx="8" fill="#fff"/><g transform="translate(${m} ${m})">`;
+  for (let x = 0; x <= W; x++) s += `<line x1="${x * u}" y1="0" x2="${x * u}" y2="${H * u}" stroke="#c8d9ec" stroke-width="1"/>`;
+  for (let y = 0; y <= H; y++) s += `<line x1="0" y1="${y * u}" x2="${W * u}" y2="${y * u}" stroke="#c8d9ec" stroke-width="1"/>`;
+  return s + body(u) + '</g></svg>';
+}
+function tkSegsSvg(segs, u, col) { return segs.map(([x1, y1, x2, y2]) => `<line x1="${x1 * u}" y1="${y1 * u}" x2="${x2 * u}" y2="${y2 * u}" stroke="${col || '#1b2440'}" stroke-width="3.2" stroke-linecap="round"/>`).join(''); }
+function tkCylBody(p, v, u, ans) {
+  const L = p.d * 3.14, x0 = 1, y0 = TKY, dc = ans ? p.d : +v[0], r = dc / 2;
+  let s = `<rect x="${x0 * u}" y="${y0 * u}" width="${L * u}" height="${p.h * u}" fill="#d6ecf8" stroke="#1b2440" stroke-width="3"/><text x="${(x0 + L / 2) * u}" y="${(y0 + p.h / 2) * u + 5}" font-size="14" font-weight="600" text-anchor="middle">側面</text>`;
+  const c = (x, top) => `<circle cx="${x * u}" cy="${(top ? y0 - r : y0 + p.h + r) * u}" r="${r * u}" fill="#bfe0f2" stroke="#1b2440" stroke-width="3"/>`;
+  if (ans) return s + c(x0 + L / 2, 1) + c(x0 + L / 2, 0);
+  if (dc && v[1]) s += c(+v[1], 1);
+  if (dc && v[2]) s += c(+v[2], 0);
+  return s;
+}
+function tkStdSegs(p) { // 答えの例：教科書でよく見る形を、方眼の左上によせて
+  const R = tkNets(p).std, xs = R.flat().map(r => r[0]), ys = R.flat().map(r => r[1]), mx = Math.min(...xs), MY = Math.max(...ys), seg = [];
+  R.forEach(A => A.forEach((r, i) => { const q = A[(i + 1) % A.length]; seg.push([r[0] - mx, MY - r[1], q[0] - mx, MY - q[1]]); }));
+  return {seg, W: Math.max(...xs) - mx, H: MY - Math.min(...ys)};
+}
+function netAnsH(p) {
+  if (p.t === 2) { const P = TKP[2]; return tkGridSvg(P.W, P.H, u => tkCylBody(p, [], u, 1), {mw: 220, al: '答えの例'}); }
+  const o = tkStdSegs(p); return tkGridSvg(o.W + 2, o.H + 2, u => `<g transform="translate(${u} ${u})">${tkSegsSvg(o.seg, u, '#c0392b')}</g>`, {mw: 220, al: '答えの例'}) + '<span style="display:block;font-size:14px">（ほかの形でも、組み立てられれば正かい）</span>';
+}
+function netResH(p, v) {
+  const P = TKP[p.t] || TKP[0];
+  if (p.t === 2) return v[0] ? `直径 ${esc(v[0])}cm の円` + tkGridSvg(P.W, P.H, u => tkCylBody(p, v, u, 0), {mw: 160, al: 'きみの答え'}) : '';
+  return tkGridSvg(P.W, P.H, u => tkSegsSvg(v.map(s => s.split(',').map(Number)), u), {mw: 160, al: 'きみの答え'});
+}
+function netBoardH(c) {
+  const s = MS[c], p = s.p, v = s.vals, P = TKP[p.t];
+  if (p.t === 2) {
+    const ch = [2, 3, 4].map(d => `<button type="button" class="chip" data-act="ncy" data-c="${c}" data-d="${d}" aria-pressed="${+v[0] === d}">直径 ${d}cm</button>`).join('');
+    return `<div style="width:100%"><div class="row" style="justify-content:center;gap:6px">${ch}</div>${tkGridSvg(P.W, P.H, u => tkCylBody(p, v, u, 0), {act: 1, c, al: '展開図をかく方眼'})}</div>`;
+  }
+  const sel = s.nsel ? s.nsel.split(',').map(Number) : null;
+  return `<div style="width:100%">${tkGridSvg(P.W, P.H, u => {
+    let d = tkSegsSvg(v.map(t => t.split(',').map(Number)), u);
+    for (let x = 0; x <= P.W; x++) for (let y = 0; y <= P.H; y++) d += `<circle cx="${x * u}" cy="${y * u}" r="2.6" fill="#7d93ad"/>`;
+    if (sel) d += `<circle cx="${sel[0] * u}" cy="${sel[1] * u}" r="9" fill="none" stroke="#e85d04" stroke-width="3.5"/><circle cx="${sel[0] * u}" cy="${sel[1] * u}" r="4.5" fill="#e85d04"/>`;
+    return d;
+  }, {act: 1, c, al: '展開図をかく方眼'})}<p class="hint" style="text-align:center;margin:2px 0">線 ${v.length} 本${sel ? '　●からつづけてかけます（もう一度タップではなれる）' : ''}</p></div>`;
+}
+function netTap(c, e, el) {
+  const s = MS[c]; if (!s || s.step !== 'q') return;
+  const P = TKP[s.p.t], r = el.getBoundingClientRect(), vb = el.viewBox.baseVal, u = 24, m = 14;
+  const gx = ((e.clientX - r.left) * vb.width / r.width - m) / u, gy = ((e.clientY - r.top) * vb.height / r.height - m) / u;
+  if (s.msg) { s.msg = ''; const mm = document.getElementById('amsg-' + c); if (mm) mm.textContent = ''; }
+  if (s.p.t === 2) {
+    if (!s.vals[0]) { s.msg = 'さきに円の大きさをえらぼう'; const mm = document.getElementById('amsg-' + c); if (mm) mm.textContent = s.msg; return; }
+    const L = s.p.d * 3.14, x = Math.min(1 + L, Math.max(1, Math.round(gx * 2) / 2)), top = gy < TKY + s.p.h / 2;
+    s.vals[top ? 1 : 2] = String(x); updFields(c); return;
+  }
+  const x = Math.round(gx), y = Math.round(gy);
+  if (x < 0 || y < 0 || x > P.W || y > P.H || Math.hypot(gx - x, gy - y) > 0.55) return;
+  const k = x + ',' + y;
+  if (!s.nsel) s.nsel = k;
+  else if (s.nsel === k) s.nsel = '';
+  else { const a = s.nsel.split(',').map(Number), sg = a[0] < x || (a[0] === x && a[1] < y) ? [a[0], a[1], x, y] : [x, y, a[0], a[1]], t = sg.join(','); if (!s.vals.includes(t)) s.vals.push(t); s.nsel = k; }
+  updFields(c);
+}
+function tenkaiExpl(p) {
+  if (p.t === 0) return `側面の4つの長方形（横 ${p.ta}cm・${p.tb}cm・${p.ta}cm・${p.tb}cm、たてはどれも高さの ${p.h}cm）をならべ、上と下に底面（${p.ta}cm と ${p.tb}cm の長方形）をつけます。組み立てたときに重なる辺は同じ長さにします。面と面のさかい目の線もかきます。`;
+  if (p.t === 1) return `側面の3つの長方形の横は 4cm・5cm・3cm（あわせて底面のまわりの長さ 12cm）、たてはどれも高さの ${p.h}cm。底面の直角三角形2つは、側面の辺に、長さが同じ辺どうしがくっつくようにつけます。面と面のさかい目の線もかきます。`;
+  return `側面の長方形の横 ${decS(p.d * 3140, 3)}cm は底面の円周と同じなので、直径 × 3.14 ＝ ${decS(p.d * 3140, 3)} から、直径は ${p.d}cm。${p.r ? `（半径 ${p.d / 2}cm の2倍）` : ''}この円を、長方形の上の辺と下の辺に1つずつくっつけます（辺のどこにつけてもよい）。`;
+}
+function tenkaiHint(p) {
+  return [hLoc('kaku', p.t === 2 ? 5 : 4, p.t === 0 ? 'ポイント7・8と例題8' : p.t === 1 ? 'ポイント8と例題7' : 'ポイント9・10と例題9'),
+    p.t === 0 ? `まず側面の4つの長方形をよこにならべよう（横の長さの合計は 底面のまわり ＝ ${2 * (p.ta + p.tb)}cm、たては ${p.h}cm）。つぎに、上と下に底面をつけよう。` : p.t === 1 ? `まず側面を1つの長方形にまとめよう（横 4 ＋ 5 ＋ 3 ＝ 12cm、たて ${p.h}cm）。底面の三角形は、4cm か 3cm の辺にくっつけると方眼の点にのるよ。` : `円周 ＝ 直径 × 3.14。長方形の横 ${decS(p.d * 3140, 3)}cm が円周だよ。${p.r ? '半径と直径に気をつけて。' : ''}`];
+}
 /* ---------- 小数のかけ算（いろいろ）：解説プリント13 ---------- */
 // 小数は [整数, 小数点から右のけた数]。答えは 10000倍の整数（A.p = 4）
 const DKP = 4;
@@ -2218,6 +2500,8 @@ function genMath(k) {
   if (k === 'dkake') return genDkake();
   if (k === 'dwari') return genDwari();
   if (k === 'fbun') return genFbun();
+  if (k === 'kaku') return genKaku();
+  if (k === 'tenkai') return genTenkai();
   if (k === 'tani') {
     const t = ri(0, 7);
     if (t === 0) { const m = pick([2, 4, 5, 8, 10]); let h; do h = ri(m + 1, m * 3); while (h % m === 0); return {k, t, m, h}; }
@@ -2296,12 +2580,14 @@ function mathAns(p) {
   if (k === 'dkake') return dkAns(p);
   if (k === 'dwari') return dwAns(p);
   if (k === 'fbun') return fbAns(p);
+  if (k === 'kaku') return kakuAns(p);
+  if (k === 'tenkai') return tenkaiAns(p);
   if (k === 'dmul') return {f:'dec', v: p.x * p.y * 10};
   if (k === 'ddiv') return {f:'dec', v: p.q * 100};
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'kaku', 'tenkai'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -2367,6 +2653,8 @@ function probH(p) {
   if (k === 'dkake') return dkQ(p);
   if (k === 'dwari') return dwQ(p);
   if (k === 'fbun') return fbQ(p);
+  if (k === 'kaku') return kakuQ(p);
+  if (k === 'tenkai') return tenkaiQ(p);
   if (k === 'custom') return esc(p.q);
   if (p.t === 6) return `円の中心のまわりを ${p.g}° ずつ区切ると、正多角形はかけますか。かけるなら名前を、かけないならそのわけを書きましょう。`;
   if (p.t === 7) return '正六角形は、円のまわりをコンパスで半径の長さずつ区切るとかけます。それはなぜですか。わけを書きましょう。';
@@ -2383,6 +2671,7 @@ const buaiS = (w, b, c) => (w ? w + '割' : '') + (b ? b + '分' : '') + (c ? c 
 function mixH(n, d) { if (d === 1) return String(n); if (n < d) return frH(n, d); const w = Math.floor(n / d), r = n % d; return frH(n, d) + `<span style="font-size:.6em">（${w}${r ? frH(r, d) : ''}）</span>`; }
 function ansH(p) {
   const A = mathAns(p);
+  if (A.f === 'net') return netAnsH(p);
   if (A.f === 'fr') return frH(A.n, A.d);
   if (A.f === 'tsu') return `${frH(A.a1, A.L)} と ${frH(A.b1, A.L)}`;
   if (A.f === 'mix') return mixH(A.n, A.d) + A.unit;
@@ -2445,11 +2734,13 @@ function explH(p) {
   if (k === 'dkake') return dkExpl(p);
   if (k === 'dwari') return dwExpl(p);
   if (k === 'fbun') return fbExpl(p);
+  if (k === 'kaku') return kakuExpl(p);
+  if (k === 'tenkai') return tenkaiExpl(p);
   if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', fb:'分数（わり算・小数・分数倍）', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', fb:'分数（わり算・小数・分数倍）', kaku:'角柱と円柱', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -2488,6 +2779,8 @@ function hintOf(p) {
   if (k === 'dkake') return dkHint(p);
   if (k === 'dwari') return dwHint(p);
   if (k === 'fbun') return fbHint(p);
+  if (k === 'kaku') return kakuHint(p);
+  if (k === 'tenkai') return tenkaiHint(p);
   if (k === 'setsu') {
     const S7 = [['tsu', 1, '例題4', '通分して分母をそろえてから、分子をくらべよう。'], ['dec', 1, 'ポイント2と例題4', 'かける数が 1 より大きいか、小さいかを見よう。'], ['dec', 2, 'ポイント4と例題7', 'わる数が 1 より大きいか、小さいかを見よう。'],
       ['yaku', 1, 'ポイント4と例題4', '分母と分子を、1 より大きい同じ数でわれるか、2、3、5、7…でためそう。'], ['tsu', 1, 'ポイント2と例題3', p.a ? `${p.a[1]} と ${p.b[1]} の最小公倍数を考えよう。` : ''], ['bun', 1, 'ポイント3と例題5', '平均 ＝ 合計 ÷ 個数 だよ。'],
@@ -2506,6 +2799,7 @@ const hintTagH = a => a && a.hint ? `<span class="tag" style="background:var(--h
 const FL = {fr:['分子', '分母'], tsu:['1つ目の分子', '1つ目の分母', '2つ目の分子', '2つ目の分母'], mix:['帯分数の整数', '分子', '分母'], dec:['答え'], qr:['商', 'あまり'], buai:['割', '分', '厘']};
 function resH(p, v) {
   const A = mathAns(p), x = i => esc(v[i] || ''), fr = (i, j) => `<span class="fr"><i>${x(i)}</i><i>${x(j)}</i></span>`;
+  if (A.f === 'net') return netResH(p, v || []);
   if (A.f === 'fr') return fr(0, 1);
   if (A.f === 'tsu') return fr(0, 1) + ' と ' + fr(2, 3);
   if (A.f === 'mix') return x(0) + (v[1] || v[2] ? fr(1, 2) : '') + A.unit;
@@ -2516,6 +2810,7 @@ function resH(p, v) {
 }
 function judge(p, v) {
   const A = mathAns(p), N = i => /^\d+$/.test(v[i] || '') ? +v[i] : null;
+  if (A.f === 'net') return tkJudge(p, v);
   if (A.f === 'fr') {
     const n = N(0), d = N(1); if (n == null || !d) return ['empty'];
     if (n * A.d !== d * A.n) return ['ng']; if (gcd(n, d) > 1) return ['retry', 'まだ約分できるよ']; return ['ok'];
@@ -2561,9 +2856,10 @@ function judge(p, v) {
 }
 const MS = {rev: null, math: null};
 function newMS(k, mode, no) { const p = genMath(k); return {p, mode, no, vals: [], focus: mathAns(p).f === 'mix' ? 1 : 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
-function nFields(p) { return {fr: 2, tsu: 4, mix: 3, dec: 1, qr: 2, buai: 3, hand: 0}[mathAns(p).f]; }
+function nFields(p) { return {fr: 2, tsu: 4, mix: 3, dec: 1, qr: 2, buai: 3, hand: 0, net: 0}[mathAns(p).f]; }
 function fieldsH(c) {
   const s = MS[c], A = mathAns(s.p), v = s.vals;
+  if (A.f === 'net') return netBoardH(c);
   const f = i => `<button type="button" class="fb${i === s.focus ? ' on' : ''}${A.f === 'dec' || A.f === 'qr' ? ' w' : ''}" data-act="mf" data-c="${c}" data-i="${i}" aria-label="${FL[A.f][i]}">${esc(v[i] || '')}</button>`;
   const fr = (i, j) => `<span class="fr in">${f(i)}<b></b>${f(j)}</span>`;
   const u = x => `<span class="unit">${x}</span>`;
@@ -2577,6 +2873,7 @@ function mathCardH(c, head) {
   const s = MS[c], p = s.p, A = mathAns(p), hand = A.f === 'hand';
   const q = `<p class="q${LONGQ(p) ? ' sm' : ''}">${probH(p)}</p>`;
   if (s.step === 'q') {
+    if (A.f === 'net') return `<div class="card">${head}${q}${hintAreaH(c)}<p class="hint">${p.t === 2 ? '円の大きさをえらんでから、長方形の上と下をタップすると円がつきます。タップしなおすと動かせます。' : '方眼の点を2つタップすると線がひけます。つづけてタップすると線がつながります。●の点をもう一度タップすると、ペンがはなれます。面と面のさかい目の線もかこう。'}</p><div class="ansrow" id="af-${c}">${fieldsH(c)}</div><p class="mmsg" id="amsg-${c}" role="alert">${esc(s.msg || '')}</p><div class="row" style="justify-content:center"><button class="btn" data-act="nundo" data-c="${c}">${p.t === 2 ? '円をはずす' : '1本消す'}</button><button class="btn" data-act="nclr" data-c="${c}">やり直し</button><button class="btn main big" data-act="mcheck" data-c="${c}">答え合わせ</button></div></div>`;
     if (hand) return `<div class="card">${head}${q}${hintAreaH(c)}<p class="hint">わくを押すと、大きなわくで書けます。</p><div class="pad" id="mpad-${c}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="mclr" data-c="${c}">消す</button><button class="btn main big" data-act="msub" data-c="${c}" id="msub-${c}" disabled>書けた</button></div></div>`;
     return `<div class="card">${head}${q}${hintAreaH(c)}<div class="pad" id="mpad-${c}"></div><div class="ansrow" id="af-${c}">${fieldsH(c)}</div><p class="mmsg" id="amsg-${c}" role="alert">${esc(s.msg || '')}</p>${A.f === 'mix' ? '<p class="hint" style="text-align:center">帯分数で答えるときは、左のわくに整数を入れよう。</p>' : ''}${keypadH(c, A.f === 'dec' || A.f === 'qr')}<div class="row" style="justify-content:center"><button class="btn main big" data-act="mcheck" data-c="${c}">答え合わせ</button></div></div>`;
   }
@@ -2698,6 +2995,10 @@ document.addEventListener('click', async e => {
     put('days', d); render();
   } else if (act === 'mf') { const s = MS[b.dataset.c]; if (s) { s.focus = +b.dataset.i; updFields(b.dataset.c); } }
   else if (act === 'mk') mathKey_(b.dataset.c, b.dataset.k);
+  else if (act === 'ntap') netTap(b.dataset.c, e, b);
+  else if (act === 'nundo' || act === 'nclr' || act === 'ncy') { const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return; s.msg = ''; const mm = document.getElementById('amsg-' + c); if (mm) mm.textContent = '';
+    if (act === 'ncy') s.vals[0] = b.dataset.d; else if (s.p.t === 2) { if (act === 'nclr') s.vals = []; else { const i = s.vals[2] ? 2 : 1; s.vals[i] = ''; } } else { if (act === 'nclr') s.vals = []; else s.vals.pop(); s.nsel = ''; }
+    updFields(c); }
   else if (act === 'mhint') { const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return; s.hint = Math.min(2, (s.hint || 0) + 1); const el = document.getElementById('hb-' + c); if (el) el.outerHTML = hintAreaH(c); }
   else if (act === 'pronrec' || act === 'pronagain') pronRec(b.dataset.id, b.dataset.ans || '');
   else if (act === 'ktab') { setTab(b.dataset.tab); render(); }
@@ -2914,7 +3215,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-14" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版14（算数に「分数とわり算・小数・分数倍」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-15" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版15（算数に「角柱と円柱」と「展開図をかく」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
