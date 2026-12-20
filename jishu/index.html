@@ -659,8 +659,11 @@ async function importTsuika() {
       const list = tsuikaItems(b.items, b.type);
       const okS = /^\d{4}-\d{2}-\d{2}$/.test(String(b.start || ''));
       // fill：消してしまったことばだけを作り直す（まだあることばはそのまま。答えの記録も日づけも変えない）。消した字は空いた日にまとまりの順で入るので、元の予定にもどる
-      const fill = b.fill === true;
-      let start = redo ? (okS && b.start > t ? b.start : t) : (okS && (b.start > t || (fill && how === 'learn')) ? (b.start > t ? b.start : t) : nextWD(addDays(t, 1)));
+      const fill = b.fill === true || b.replan === true;
+      // replan：まだ一度も書いていない覚える字の日を、このまとまりの順に start から決め直す（書いた字・答えの記録はそのまま）
+      const rpl = b.replan === true && how === 'learn';
+      // 覚える字（learn）は、はじめる日がきょうかそれより前なら、きょうから（12/21 の0時すぎに初めて取りこむと1日うしろにずれていたのを直した）
+      let start = redo ? (okS && b.start > t ? b.start : t) : (okS && (b.start > t || how === 'learn') ? (b.start > t ? b.start : t) : nextWD(addDays(t, 1)));
       start = nextWD(start);
       const per = [1, 2, 3, 4, 5].includes(+b.per) ? +b.per : 2;
       // 出し直し（now）に start があるときは、その日から出す（きょうより前ならきょうから）。start がなければ今までどおりあしたから
@@ -672,16 +675,20 @@ async function importTsuika() {
       // 同じことばが2つ以上あるときは、答えの記録がいちばん多いものを上書きし、ほかは消す（答えの記録があるものは消さずに「覚えた」にする）。二重にしない。
       const nAns = id => answers().filter(a => a.item === id).length;
       const samesOf = x => items().filter(i => i.type === x.type && norm(i.a) === norm(x.a) && !String(i.id).startsWith('c-' + b.id + '-')).sort((p, q) => nAns(q.id) - nAns(p.id));
-      const rows = list.map(x => { const own = S.items['c-' + b.id + '-' + x.n], ss = own || x.type === 'm' ? [] : samesOf(x); return fill && ss.length ? {x, own, keep: true, dup: null, extra: []} : {x, own, dup: ss[0] || null, extra: ss.slice(1)}; });
+      const rows = list.map(x => { const own = S.items['c-' + b.id + '-' + x.n], ss = own || x.type === 'm' ? [] : samesOf(x); return fill && ss.length ? {x, own, keep: true, same: ss[0], dup: null, extra: []} : {x, own, dup: ss[0] || null, extra: ss.slice(1)}; });
+      const rp = r => rpl && r.keep && r.x.type !== 'm' && r.same.learnOn && r.same.status !== 'cand' && !tries(r.same.id).length;
       const hasDup = rows.some(r => r.dup);
       // 覚える字の日を決め直すことば：上書きすることば＋（やり直しで重なりがあるときは）このまとまりのまだ手をつけていない覚える字。一覧の順をくずさないため。
       const replan = r => how === 'learn' && r.x.type !== 'm' && (r.dup || (redo && hasDup && r.own && r.own.status === 'learn' && !answers().some(a => a.item === r.own.id)));
-      const skip = new Set(rows.filter(replan).flatMap(r => [(r.dup || r.own).id, ...(r.extra || []).map(e => e.id)]));
+      const skip = new Set([...rows.filter(replan).flatMap(r => [(r.dup || r.own).id, ...(r.extra || []).map(e => e.id)]), ...rows.filter(rp).map(r => r.same.id)]);
       const plan = {}, learnDay = ty => (plan[ty] = plan[ty] || learnPlanner(ty, start, per, skip))(); // 1週間に WK_N こまで。あふれた分は次の週へ
       const writes = [];
       for (const r of rows) {
         const {x} = r, id = 'c-' + b.id + '-' + x.n;
-        if (r.keep) continue; // fill：まだあることばはさわらない
+        if (r.keep) { // fill：まだあることばはさわらない（replan のときは、まだ書いていない字の日だけ決め直す）
+          if (rp(r)) { const L = learnDay(x.type); if (L !== r.same.learnOn) { const n = {...r.same, learnOn:L}; S.items[n.id] = n; writes.push(rput('items', n)); changed++; } }
+          continue;
+        }
         if (redo && !r.dup && !(hasDup && replan(r))) continue; // やり直しでは、重なっていたことばと、その順番を合わせるための日づけだけを直す
         if (r.own && !r.dup) {
           if (replan(r)) { const n = {...r.own, learnOn:learnDay(x.type)}; if (n.learnOn !== r.own.learnOn) { S.items[n.id] = n; writes.push(rput('items', n)); changed++; } }
@@ -4811,7 +4818,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-29" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版29（テストの6問を今週の週末テストにも）</p>
+<p class="hint" id="ver" data-ver="20261221-30" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版30（12/21の覚える漢字・英単語が1日ずれていたのを直した）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
