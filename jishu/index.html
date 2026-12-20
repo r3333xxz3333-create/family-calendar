@@ -500,7 +500,8 @@ async function loadAll() {
    Claude は、このフォルダの tsuika.json に「追加待ち」のまとまり（batch）を書くだけで、スプレッドシートには直接さわりません。
    アプリは読みこみのたびにこのファイルを見て、まだ取りこんでいないまとまりを、手で「ことばを追加する」のと同じ形で記録に入れます。
    ・ことばの id は「c-まとまりのid-番号」で毎回同じなので、2台が同時に取りこんでも同じ行に入るだけで、二重になりません。
-   ・すでにある id は上書きしません（進み具合や答えはそのまま）。同じことばがもうあるときも、新しく作りません。
+   ・すでにある id は上書きしません（進み具合や答えはそのまま）。同じことばがもうあるときは新しく作らず、そのことばを新しいまとまりの中身で上書きします（id・答えの記録はそのまま）。
+   ・redo の印があるまとまりは、取りこみ済みでも印が変わったときに一度だけやり直し、重なって飛ばしたことばを上書きします（消したことばは戻しません）。
    ・取りこんだまとまりは settings の 'tsuika' に記録するので、あとでことばを消しても、また入ってくることはありません。
    ・ファイルは公開のリポジトリにあるので、中身は問題だけにします（名前・学校・点数などは書きません）。 */
 const TSUIKA_URL = 'tsuika.json';
@@ -533,26 +534,54 @@ async function importTsuika() {
     const done = {...(mark.done || {})};
     const t = today(); let added = 0, changed = 0; const kanji = [];
     for (const b of batches) {
-      if (!b || !/^[\w-]{1,40}$/.test(String(b.id || '')) || done[b.id]) continue;
+      if (!b || !/^[\w-]{1,40}$/.test(String(b.id || ''))) continue;
+      // redo：取りこみ済みのまとまりでも、redo の印が新しければ一度だけやり直す（前の版で重なることばを飛ばしたときの上書き用。消したことばは戻さない）
+      const redo = !!(done[b.id] && b.redo && done[b.id].redo !== String(b.redo));
+      if (done[b.id] && !redo) continue;
       if (b.from && String(b.from) > t) continue; // 出しはじめる日より前は、まだ取りこまない
       const how = ['now', 'learn', 'cand'].includes(b.how) ? b.how : 'cand';
       const src = tStr(b.src, 40) || jd(t) + ' 追加';
       const list = tsuikaItems(b.items, b.type);
-      let start = /^\d{4}-\d{2}-\d{2}$/.test(String(b.start || '')) && b.start > t ? b.start : nextWD(addDays(t, 1));
+      const okS = /^\d{4}-\d{2}-\d{2}$/.test(String(b.start || ''));
+      let start = redo ? (okS && b.start > t ? b.start : t) : (okS && b.start > t ? b.start : nextWD(addDays(t, 1)));
       start = nextWD(start);
       const per = [1, 2, 3, 4, 5].includes(+b.per) ? +b.per : 2;
-      const plan = {}, learnDay = ty => (plan[ty] = plan[ty] || learnPlanner(ty, start, per))(); // 1週間に WK_N こまで。あふれた分は次の週へ
+      // 同じことばがもうあるときは、新しいまとまりで上書きする（本人の希望 12/20「重複するものは上書きで」）。id と答えの記録はそのまま、意味・読み・例文と出し方を新しくする。
+      // 同じことばが2つ以上あるときは、答えの記録がいちばん多いものを上書きし、ほかは消す（答えの記録があるものは消さずに「覚えた」にする）。二重にしない。
+      const nAns = id => answers().filter(a => a.item === id).length;
+      const samesOf = x => items().filter(i => i.type === x.type && norm(i.a) === norm(x.a) && !String(i.id).startsWith('c-' + b.id + '-')).sort((p, q) => nAns(q.id) - nAns(p.id));
+      const rows = list.map(x => { const own = S.items['c-' + b.id + '-' + x.n], ss = own || x.type === 'm' ? [] : samesOf(x); return {x, own, dup: ss[0] || null, extra: ss.slice(1)}; });
+      const hasDup = rows.some(r => r.dup);
+      // 覚える字の日を決め直すことば：上書きすることば＋（やり直しで重なりがあるときは）このまとまりのまだ手をつけていない覚える字。一覧の順をくずさないため。
+      const replan = r => how === 'learn' && r.x.type !== 'm' && (r.dup || (redo && hasDup && r.own && r.own.status === 'learn' && !answers().some(a => a.item === r.own.id)));
+      const skip = new Set(rows.filter(replan).flatMap(r => [(r.dup || r.own).id, ...(r.extra || []).map(e => e.id)]));
+      const plan = {}, learnDay = ty => (plan[ty] = plan[ty] || learnPlanner(ty, start, per, skip))(); // 1週間に WK_N こまで。あふれた分は次の週へ
       const writes = [];
-      for (const x of list) {
-        const id = 'c-' + b.id + '-' + x.n;
-        if (S.items[id]) continue;
-        const same = items().find(i => (x.type === 'm' ? i.kind === 'custom' && norm(i.q) === norm(x.q) : i.type === x.type && norm(i.a) === norm(x.a)));
-        if (same) {
-          // もうあることばは作り直さない。まちがえた字として来たときだけ、候補・覚えた字を出し直しに入れる
-          if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:addDays(t, 1)}; S.items[n.id] = n; writes.push(B.put('items', n)); changed++; }
-          else if (how === 'learn' && same.status === 'cand' && x.type !== 'm') { const n = {...same, status:'learn', learnOn:learnDay(x.type), stage:0, due:''}; S.items[n.id] = n; writes.push(B.put('items', n)); changed++; }
+      for (const r of rows) {
+        const {x} = r, id = 'c-' + b.id + '-' + x.n;
+        if (redo && !r.dup && !(hasDup && replan(r))) continue; // やり直しでは、重なっていたことばと、その順番を合わせるための日づけだけを直す
+        if (r.own && !r.dup) {
+          if (replan(r)) { const n = {...r.own, learnOn:learnDay(x.type)}; if (n.learnOn !== r.own.learnOn) { S.items[n.id] = n; writes.push(B.put('items', n)); changed++; } }
           continue;
         }
+        const same = r.dup || (x.type === 'm' ? items().find(i => i.kind === 'custom' && norm(i.q) === norm(x.q)) : null);
+        if (same) {
+          if (x.type === 'm') {
+            // 文で答える問題はこれまでどおり：まちがえた問題として来たときだけ出し直しに入れる
+            if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:addDays(t, 1)}; S.items[n.id] = n; writes.push(B.put('items', n)); changed++; }
+            continue;
+          }
+          const n = {...same, a:x.a, r:x.r, s:x.s, src};
+          if (how === 'learn') Object.assign(n, {status:'learn', learnOn:learnDay(x.type), stage:0, due:''});
+          else if (how === 'now' && !['active', 'wait'].includes(same.status)) Object.assign(n, {status:'active', stage:0, due:addDays(t, 1)});
+          S.items[n.id] = n; writes.push(B.put('items', n)); changed++;
+          for (const e of r.extra) {
+            if (nAns(e.id)) { if (e.status !== 'done') { const d = {...e, status:'done', due:''}; S.items[d.id] = d; writes.push(B.put('items', d)); } }
+            else { delete S.items[e.id]; writes.push(B.del('items', e.id)); }
+          }
+          continue;
+        }
+        if (redo) continue; // やり直しでは、新しく作らない（消したことばを戻さない）
         let o;
         if (x.type === 'm') o = {id, type:'m', kind:'custom', a:x.q, r:'答えの例：' + x.ex, q:x.q, ex:x.ex, ...(x.h1 ? {h1:x.h1} : {}), ...(x.h2 ? {h2:x.h2} : {}), s:'', src, status: how === 'cand' ? 'cand' : 'active', stage:0, due: how === 'cand' ? '' : addDays(t, 1), added:t};
         else if (how === 'learn') o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status:'learn', learnOn:learnDay(x.type), stage:0, due:'', added:t};
@@ -562,11 +591,11 @@ async function importTsuika() {
         if (x.type === 'k') kanji.push(x.a);
       }
       try { await Promise.all(writes); } catch (e) { return added + changed; } // 保存できなかったら、取りこみ済みにしない（次に開いたとき続きから）
-      done[b.id] = {d:t, n:list.length};
+      done[b.id] = {d: redo ? done[b.id].d : t, n:list.length, ...(b.redo ? {redo:String(b.redo)} : {})};
     }
     wtMemo = {};
     const keys = Object.keys(done);
-    if (keys.length !== Object.keys(mark.done || {}).length) {
+    if (JSON.stringify(done) !== JSON.stringify(mark.done || {})) {
       const m = {id:'tsuika', done};
       S.settings.tsuika = m;
       try { await B.put('settings', m); } catch (e) {}
@@ -822,9 +851,9 @@ function wtInfo(mon) {
 const wtItems = mon => wtInfo(mon).list;
 const wtCarry = mon => wtInfo(mon).carry;
 /* 覚える字の日を決める：平日に per こずつ（なし＝2こ、0＝同じ日にまとめる）。1週間（月〜金）に同じしゅるいは WK_N こまで。いっぱいの週は次の週へ。 */
-function learnPlanner(type, start, per) {
+function learnPlanner(type, start, per, skip) {
   const cnt = {}, pd = per === 0 ? WK_N : per || 2;
-  items().forEach(i => { const L = lday(i); if (i.type === type && L && i.status !== 'cand') { cnt[L] = (cnt[L] || 0) + 1; const w = 'w' + monOf(L); cnt[w] = (cnt[w] || 0) + 1; } });
+  items().forEach(i => { const L = lday(i); if (skip && skip.has(i.id)) return; if (i.type === type && L && i.status !== 'cand') { cnt[L] = (cnt[L] || 0) + 1; const w = 'w' + monOf(L); cnt[w] = (cnt[w] || 0) + 1; } });
   let d = nextStudy(start); // 週末と勉強しない日はとばす
   return () => {
     for (let g = 0; g < 2000; g++) {
@@ -4341,7 +4370,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-22" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版22（国語に読解とことばを追加）</p>
+<p class="hint" id="ver" data-ver="20261220-23" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版23（5年の英単語149語、重なることばは新しいほうで上書き）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {

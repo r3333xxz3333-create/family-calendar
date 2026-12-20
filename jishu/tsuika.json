@@ -2357,6 +2357,762 @@
           "r": "れきだい",
           "s": "歴代の校長先生の写真。"
         }
+      ],
+      "redo": "r1"
+    },
+    {
+      "id": "20261220-eigo5-149",
+      "src": "5年の英単語149語（ワークの順）",
+      "how": "learn",
+      "start": "2026-12-21",
+      "per": 2,
+      "redo": "r1",
+      "items": [
+        {
+          "type": "e",
+          "a": "family",
+          "r": "家族"
+        },
+        {
+          "type": "e",
+          "a": "father",
+          "r": "お父さん"
+        },
+        {
+          "type": "e",
+          "a": "mother",
+          "r": "お母さん"
+        },
+        {
+          "type": "e",
+          "a": "brother",
+          "r": "お兄さん、弟"
+        },
+        {
+          "type": "e",
+          "a": "sister",
+          "r": "お姉さん、妹"
+        },
+        {
+          "type": "e",
+          "a": "grandfather",
+          "r": "おじいさん"
+        },
+        {
+          "type": "e",
+          "a": "grandmother",
+          "r": "おばあさん"
+        },
+        {
+          "type": "e",
+          "a": "curry and rice",
+          "r": "カレーライス"
+        },
+        {
+          "type": "e",
+          "a": "steak",
+          "r": "ステーキ"
+        },
+        {
+          "type": "e",
+          "a": "hot dog",
+          "r": "ホットドッグ"
+        },
+        {
+          "type": "e",
+          "a": "spaghetti",
+          "r": "スパゲッティ"
+        },
+        {
+          "type": "e",
+          "a": "French fries",
+          "r": "フライドポテト"
+        },
+        {
+          "type": "e",
+          "a": "fried chicken",
+          "r": "フライドチキン"
+        },
+        {
+          "type": "e",
+          "a": "grilled fish",
+          "r": "焼き魚"
+        },
+        {
+          "type": "e",
+          "a": "rice ball",
+          "r": "おにぎり"
+        },
+        {
+          "type": "e",
+          "a": "noodle",
+          "r": "めん"
+        },
+        {
+          "type": "e",
+          "a": "parfait",
+          "r": "パフェ"
+        },
+        {
+          "type": "e",
+          "a": "soda",
+          "r": "ソーダ"
+        },
+        {
+          "type": "e",
+          "a": "piano",
+          "r": "ピアノ"
+        },
+        {
+          "type": "e",
+          "a": "recorder",
+          "r": "リコーダー"
+        },
+        {
+          "type": "e",
+          "a": "guitar",
+          "r": "ギター"
+        },
+        {
+          "type": "e",
+          "a": "violin",
+          "r": "バイオリン"
+        },
+        {
+          "type": "e",
+          "a": "drum",
+          "r": "太鼓"
+        },
+        {
+          "type": "e",
+          "a": "sport",
+          "r": "スポーツ"
+        },
+        {
+          "type": "e",
+          "a": "volleyball",
+          "r": "バレーボール"
+        },
+        {
+          "type": "e",
+          "a": "table tennis",
+          "r": "卓球"
+        },
+        {
+          "type": "e",
+          "a": "badminton",
+          "r": "バドミントン"
+        },
+        {
+          "type": "e",
+          "a": "dodgeball",
+          "r": "ドッジボール"
+        },
+        {
+          "type": "e",
+          "a": "basket",
+          "r": "かご"
+        },
+        {
+          "type": "e",
+          "a": "map",
+          "r": "地図"
+        },
+        {
+          "type": "e",
+          "a": "pencil case",
+          "r": "筆箱"
+        },
+        {
+          "type": "e",
+          "a": "ball",
+          "r": "ボール"
+        },
+        {
+          "type": "e",
+          "a": "glove",
+          "r": "グローブ"
+        },
+        {
+          "type": "e",
+          "a": "chair",
+          "r": "いす"
+        },
+        {
+          "type": "e",
+          "a": "clock",
+          "r": "かけ時計、置き時計"
+        },
+        {
+          "type": "e",
+          "a": "calendar",
+          "r": "カレンダー"
+        },
+        {
+          "type": "e",
+          "a": "computer",
+          "r": "コンピューター"
+        },
+        {
+          "type": "e",
+          "a": "sofa",
+          "r": "ソファー"
+        },
+        {
+          "type": "e",
+          "a": "subjects",
+          "r": "教科"
+        },
+        {
+          "type": "e",
+          "a": "Japanese",
+          "r": "国語"
+        },
+        {
+          "type": "e",
+          "a": "math",
+          "r": "算数"
+        },
+        {
+          "type": "e",
+          "a": "science",
+          "r": "理科"
+        },
+        {
+          "type": "e",
+          "a": "social studies",
+          "r": "社会科"
+        },
+        {
+          "type": "e",
+          "a": "English",
+          "r": "英語"
+        },
+        {
+          "type": "e",
+          "a": "P.E.",
+          "r": "体育"
+        },
+        {
+          "type": "e",
+          "a": "music",
+          "r": "音楽"
+        },
+        {
+          "type": "e",
+          "a": "arts and crafts",
+          "r": "図画工作"
+        },
+        {
+          "type": "e",
+          "a": "home economics",
+          "r": "家庭科"
+        },
+        {
+          "type": "e",
+          "a": "calligraphy",
+          "r": "書写"
+        },
+        {
+          "type": "e",
+          "a": "Sunday",
+          "r": "日曜日"
+        },
+        {
+          "type": "e",
+          "a": "Monday",
+          "r": "月曜日"
+        },
+        {
+          "type": "e",
+          "a": "Tuesday",
+          "r": "火曜日"
+        },
+        {
+          "type": "e",
+          "a": "Wednesday",
+          "r": "水曜日"
+        },
+        {
+          "type": "e",
+          "a": "Thursday",
+          "r": "木曜日"
+        },
+        {
+          "type": "e",
+          "a": "Friday",
+          "r": "金曜日"
+        },
+        {
+          "type": "e",
+          "a": "Saturday",
+          "r": "土曜日"
+        },
+        {
+          "type": "e",
+          "a": "day",
+          "r": "日、1日"
+        },
+        {
+          "type": "e",
+          "a": "week",
+          "r": "週"
+        },
+        {
+          "type": "e",
+          "a": "weekend",
+          "r": "週末"
+        },
+        {
+          "type": "e",
+          "a": "season",
+          "r": "季節"
+        },
+        {
+          "type": "e",
+          "a": "spring",
+          "r": "春"
+        },
+        {
+          "type": "e",
+          "a": "summer",
+          "r": "夏"
+        },
+        {
+          "type": "e",
+          "a": "fall",
+          "r": "秋"
+        },
+        {
+          "type": "e",
+          "a": "winter",
+          "r": "冬"
+        },
+        {
+          "type": "e",
+          "a": "January",
+          "r": "1月"
+        },
+        {
+          "type": "e",
+          "a": "February",
+          "r": "2月"
+        },
+        {
+          "type": "e",
+          "a": "March",
+          "r": "3月"
+        },
+        {
+          "type": "e",
+          "a": "April",
+          "r": "4月"
+        },
+        {
+          "type": "e",
+          "a": "May",
+          "r": "5月"
+        },
+        {
+          "type": "e",
+          "a": "June",
+          "r": "6月"
+        },
+        {
+          "type": "e",
+          "a": "July",
+          "r": "7月"
+        },
+        {
+          "type": "e",
+          "a": "August",
+          "r": "8月"
+        },
+        {
+          "type": "e",
+          "a": "September",
+          "r": "9月"
+        },
+        {
+          "type": "e",
+          "a": "October",
+          "r": "10月"
+        },
+        {
+          "type": "e",
+          "a": "November",
+          "r": "11月"
+        },
+        {
+          "type": "e",
+          "a": "December",
+          "r": "12月"
+        },
+        {
+          "type": "e",
+          "a": "teacher",
+          "r": "先生"
+        },
+        {
+          "type": "e",
+          "a": "student",
+          "r": "生徒、学生"
+        },
+        {
+          "type": "e",
+          "a": "baseball player",
+          "r": "野球選手"
+        },
+        {
+          "type": "e",
+          "a": "doctor",
+          "r": "医者"
+        },
+        {
+          "type": "e",
+          "a": "nurse",
+          "r": "看護師"
+        },
+        {
+          "type": "e",
+          "a": "police officer",
+          "r": "警察官"
+        },
+        {
+          "type": "e",
+          "a": "fire fighter",
+          "r": "消防士"
+        },
+        {
+          "type": "e",
+          "a": "florist",
+          "r": "生花店の店員"
+        },
+        {
+          "type": "e",
+          "a": "baker",
+          "r": "パン焼き職人"
+        },
+        {
+          "type": "e",
+          "a": "farmer",
+          "r": "農場主"
+        },
+        {
+          "type": "e",
+          "a": "bus driver",
+          "r": "バスの運転手"
+        },
+        {
+          "type": "e",
+          "a": "pilot",
+          "r": "パイロット"
+        },
+        {
+          "type": "e",
+          "a": "singer",
+          "r": "歌手"
+        },
+        {
+          "type": "e",
+          "a": "programmer",
+          "r": "プログラマー"
+        },
+        {
+          "type": "e",
+          "a": "actor",
+          "r": "俳優、役者"
+        },
+        {
+          "type": "e",
+          "a": "house",
+          "r": "家"
+        },
+        {
+          "type": "e",
+          "a": "school",
+          "r": "学校"
+        },
+        {
+          "type": "e",
+          "a": "park",
+          "r": "公園"
+        },
+        {
+          "type": "e",
+          "a": "shop",
+          "r": "店"
+        },
+        {
+          "type": "e",
+          "a": "library",
+          "r": "図書館"
+        },
+        {
+          "type": "e",
+          "a": "gym",
+          "r": "体育館"
+        },
+        {
+          "type": "e",
+          "a": "restaurant",
+          "r": "レストラン"
+        },
+        {
+          "type": "e",
+          "a": "supermarket",
+          "r": "スーパーマーケット"
+        },
+        {
+          "type": "e",
+          "a": "station",
+          "r": "駅"
+        },
+        {
+          "type": "e",
+          "a": "police station",
+          "r": "警察署"
+        },
+        {
+          "type": "e",
+          "a": "fire station",
+          "r": "消防署"
+        },
+        {
+          "type": "e",
+          "a": "gas station",
+          "r": "ガソリンスタンド"
+        },
+        {
+          "type": "e",
+          "a": "hospital",
+          "r": "病院"
+        },
+        {
+          "type": "e",
+          "a": "museum",
+          "r": "美術館、博物館"
+        },
+        {
+          "type": "e",
+          "a": "post office",
+          "r": "郵便局"
+        },
+        {
+          "type": "e",
+          "a": "bus stop",
+          "r": "バス停"
+        },
+        {
+          "type": "e",
+          "a": "flower shop",
+          "r": "生花店、花屋さん"
+        },
+        {
+          "type": "e",
+          "a": "hotel",
+          "r": "ホテル"
+        },
+        {
+          "type": "e",
+          "a": "farm",
+          "r": "農場"
+        },
+        {
+          "type": "e",
+          "a": "big",
+          "r": "大きい"
+        },
+        {
+          "type": "e",
+          "a": "small",
+          "r": "小さい"
+        },
+        {
+          "type": "e",
+          "a": "long",
+          "r": "長い"
+        },
+        {
+          "type": "e",
+          "a": "short",
+          "r": "短い"
+        },
+        {
+          "type": "e",
+          "a": "new",
+          "r": "新しい"
+        },
+        {
+          "type": "e",
+          "a": "old",
+          "r": "古い"
+        },
+        {
+          "type": "e",
+          "a": "kind",
+          "r": "親切な"
+        },
+        {
+          "type": "e",
+          "a": "cool",
+          "r": "かっこいい"
+        },
+        {
+          "type": "e",
+          "a": "famous",
+          "r": "有名な"
+        },
+        {
+          "type": "e",
+          "a": "strong",
+          "r": "強い"
+        },
+        {
+          "type": "e",
+          "a": "active",
+          "r": "活動的な"
+        },
+        {
+          "type": "e",
+          "a": "smart",
+          "r": "利口な"
+        },
+        {
+          "type": "e",
+          "a": "cute",
+          "r": "かわいい"
+        },
+        {
+          "type": "e",
+          "a": "friendly",
+          "r": "友好的な"
+        },
+        {
+          "type": "e",
+          "a": "play",
+          "r": "（スポーツなどを）する、演奏する"
+        },
+        {
+          "type": "e",
+          "a": "have",
+          "r": "ある、持っている"
+        },
+        {
+          "type": "e",
+          "a": "like",
+          "r": "好きである"
+        },
+        {
+          "type": "e",
+          "a": "want",
+          "r": "ほしい"
+        },
+        {
+          "type": "e",
+          "a": "eat",
+          "r": "食べる"
+        },
+        {
+          "type": "e",
+          "a": "walk",
+          "r": "歩く"
+        },
+        {
+          "type": "e",
+          "a": "run",
+          "r": "走る"
+        },
+        {
+          "type": "e",
+          "a": "jump",
+          "r": "跳ぶ"
+        },
+        {
+          "type": "e",
+          "a": "speak",
+          "r": "話す"
+        },
+        {
+          "type": "e",
+          "a": "see",
+          "r": "見る、見える"
+        },
+        {
+          "type": "e",
+          "a": "sing",
+          "r": "歌う"
+        },
+        {
+          "type": "e",
+          "a": "dance",
+          "r": "踊る"
+        },
+        {
+          "type": "e",
+          "a": "cook",
+          "r": "料理をする"
+        },
+        {
+          "type": "e",
+          "a": "buy",
+          "r": "買う"
+        },
+        {
+          "type": "e",
+          "a": "help",
+          "r": "手伝う"
+        },
+        {
+          "type": "e",
+          "a": "ski",
+          "r": "スキーをする"
+        },
+        {
+          "type": "e",
+          "a": "skate",
+          "r": "スケートをする"
+        },
+        {
+          "type": "e",
+          "a": "fly",
+          "r": "飛ぶ"
+        },
+        {
+          "type": "e",
+          "a": "get up",
+          "r": "起きる"
+        },
+        {
+          "type": "e",
+          "a": "go to school",
+          "r": "学校へ行く"
+        },
+        {
+          "type": "e",
+          "a": "go home",
+          "r": "家へ帰る"
+        },
+        {
+          "type": "e",
+          "a": "do my homework",
+          "r": "宿題をする"
+        },
+        {
+          "type": "e",
+          "a": "watch TV",
+          "r": "テレビを見る"
+        },
+        {
+          "type": "e",
+          "a": "take a bath",
+          "r": "風呂に入る"
+        },
+        {
+          "type": "e",
+          "a": "go to bed",
+          "r": "ねる"
+        }
       ]
     }
   ]
