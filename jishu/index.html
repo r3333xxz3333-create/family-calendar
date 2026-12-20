@@ -223,12 +223,20 @@ th{font-size:13px;color:var(--sub);font-weight:500}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){h1{font-size:28px}.sum b{font-size:28px}.ans{font-size:48px}.q{font-size:22px}table{font-size:13px}}
+#whobtn{min-height:40px;padding:4px 14px;border-radius:20px;border:2px solid var(--bandink);background:transparent;color:var(--bandink);font-weight:700;font-size:16px;cursor:pointer}
+#pick{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+.pick-in{width:min(480px,100%);background:var(--bg);color:var(--ink);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.pick-in h2{margin:0 0 4px}
+.pick-in .btn{min-height:64px;font-size:22px;text-align:left}
+.pick-in .btn.cur{background:var(--band);color:#fff;border-color:var(--band)}
+.urow{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:10px 0;border-bottom:1px solid var(--line)}
+.urow input,.urow select{width:auto}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header><div class="wrap">
- <div class="top"><h1>自主学習ノート</h1><div class="date" id="date"></div></div>
+ <div class="top"><h1>自主学習ノート</h1><div class="row" style="gap:10px;align-items:center"><button id="whobtn" type="button" hidden aria-label="使う人をかえる"></button><div class="date" id="date"></div></div></div>
  <nav><a href="#kyou" id="n-kyou">きょう</a><a href="#oya" id="n-oya">おうちの人</a></nav>
 </div></header>
 <main class="wrap">
@@ -290,6 +298,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   </div>
   <div id="oya" hidden>
    <div class="row" style="justify-content:space-between"><span class="hint" id="synced"></span><div class="row"><button class="btn" id="refresh">最新にする</button><button class="btn" id="lockbtn">とじる</button></div></div>
+   <div id="oyawho" class="note" hidden></div>
    <h2>採点 <small id="gcount"></small></h2>
    <div id="grade" class="gr"></div>
    <h2>きょう</h2>
@@ -330,6 +339,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
    </div>
    <h2>覚えたことば</h2>
    <div id="mastered"></div>
+   <h2>使う人 <small>姉妹・おためし（おうちの人）を分けて使う</small></h2>
+   <div id="users"></div>
    <h2>設定</h2>
    <div class="card">
     <p class="note" style="margin-top:0"><b>ルール</b><br>・ノルマは月〜金で、毎日のプリントと算数の問題です。<br>・その日のノルマと出し直しがおわったら、つぎの平日の分を先にやれます（金曜の分まで）。<br>・漢字・英単語の出し直しは、決まった日より前には出ません。<br>・覚える字は、漢字・英単語それぞれ1週間に10こまでです。<br>・週末テストは土曜から開きます。中身は、その週に覚えた字（10こ）と、先週のテストで○にならなかった字（繰り越し）です。英単語は書きと発音をテストします。<br>・週末テストでまちがえた字は、つぎの週のテストに繰り越し、つぎの月曜から出し直しにも入ります。<br>・「勉強しない日」にした平日は、ノルマ・覚える字・出し直しが出ません。その日の分は、つぎの勉強の日に出ます。</p>
@@ -365,6 +376,12 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
  </div>
 </div>
 <div id="toast" role="status"></div>
+<div id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="pickt"><div class="pick-in">
+ <h2 id="pickt">だれが使いますか？</h2>
+ <p class="hint" style="margin:0">この端末で使う人を選んでください。あとから上の名前を押すと、かえられます。</p>
+ <div id="picklist" style="display:flex;flex-direction:column;gap:10px"></div>
+ <button class="btn" id="pickclose" type="button" style="min-height:48px;font-size:16px;text-align:center">とじる</button>
+</div></div>
 <div id="prov" hidden role="dialog" aria-modal="true" aria-live="assertive"><div class="prov-in">
  <p class="prov-w en" id="prov-w"></p>
  <p class="prov-st" id="prov-st"></p>
@@ -388,7 +405,10 @@ try {
   if (m) {
     history.replaceState(null, '', location.pathname + location.search + '#kyou');
     const c = b64d(m[1]);
-    if (okApi(c.api) && c.key && confirm('この端末を、自主学習ノートの記録（スプレッドシート）につなぎますか？\n家族から送られたリンクのときだけ「OK」を押してください。')) localStorage.setItem(CONN_KEY, JSON.stringify({api: c.api, key: String(c.key)}));
+    if (okApi(c.api) && c.key && confirm('この端末を、自主学習ノートの記録（スプレッドシート）につなぎますか？\n家族から送られたリンクのときだけ「OK」を押してください。')) {
+      localStorage.setItem(CONN_KEY, JSON.stringify({api: c.api, key: String(c.key)}));
+      if (/^u[0-9a-z]{1,6}$/.test(String(c.u || ''))) localStorage.setItem('jishu-user', String(c.u)); // だれのノートとして使うか（リンクを作った人を選んでおく）
+    }
   }
   CONN = JSON.parse(localStorage.getItem(CONN_KEY) || 'null');
   if (CONN && (!okApi(CONN.api) || !CONN.key)) CONN = null;
@@ -487,12 +507,54 @@ function persist(key, fn) {
   chain[key] = (chain[key] || Promise.resolve()).then(fn).catch(() => toast('保存できませんでした。通信を確かめて「最新にする」を押してください'));
   return chain[key];
 }
-function put(col, o) { S[col][o.id] = o; wtMemo = {}; persist(col + '/' + o.id, () => B.put(col, o)); }
-function del(col, id) { delete S[col][id]; wtMemo = {}; persist(col + '/' + id, () => B.del(col, id)); }
+/* ---------- 使う人（姉妹・おためし） ----------
+ 記録は今までと同じスプレッドシートの4つの表（items / answers / days / settings）に入れ、人ごとに id の頭に「人のid_」をつけて分ける。
+ ・はじめの人（u1）は今までどおり頭なし。いままでの記録は、そのまま u1 のもの。
+ ・ほかの人は u2_… / u3_… 。読みこむとき、いま使っている人の行だけを取り出し、頭を外して S に入れる。アプリのほかの所は、今までと同じ id で動く。
+ ・人の一覧は settings の 'members' 行（全員で共通）：{list: [{id, name, grade, test, like}]}。名前はここ（スプレッドシート）だけに入れ、ページには書かない。
+ ・書き順のデータ 'so-…' も全員で共通。暗証番号は u1 の 'main' 行のものを全員で使う（GMAIN）。
+ ・どの端末でだれを使うかは、その端末の localStorage 'jishu-user'。
+ ・おためしの人（test: true）は like の人と同じ問題が入る（tsuika・国語・算数のはじめの設定）。記録は別なので、子どもの週末テスト・繰り越し・おうちの人の画面には混ざらない。 */
+const USER_KEY = 'jishu-user', UID_RE = /^u[0-9a-z]{1,6}$/;
+const DEF_USERS = [{id: 'u1', name: '', grade: 5}];
+let USERS = DEF_USERS.slice(), UID = 'u1', GMAIN = {id: 'main'}, userPicked = false;
+try { const v = localStorage.getItem(USER_KEY); if (UID_RE.test(v || '')) { UID = v; userPicked = true; } } catch (e) {}
+const pfx = () => UID === 'u1' ? '' : UID + '_';
+const isShared = (col, id) => col === 'settings' && (id === 'members' || /^so-/.test(id));
+const rawOf = (col, o) => UID === 'u1' || isShared(col, o.id) ? o : {...o, id: pfx() + o.id};
+const rawId = (col, id) => isShared(col, id) ? id : pfx() + id;
+const ownerOf = id => { const m = /^(u[0-9a-z]{1,6})_/.exec(id); return m ? m[1] : 'u1'; };
+const meU = () => USERS.find(u => u.id === UID) || USERS[0];
+const contentU = () => { const u = meU(); return u.test && u.like && u.like !== u.id ? USERS.find(x => x.id === u.like && !x.test) || u : u; };
+const uName = u => !u ? '' : u.name || (u.test ? 'おためし' : u.id === 'u1' ? 'お姉ちゃん' : '名前なし');
+const uLabel = u => uName(u) + (u.test ? '' : u.grade ? '（' + u.grade + '年）' : '');
+const uGrade = () => +contentU().grade || 0;
+const multiUser = () => USERS.length > 1;
+function put(col, o) { S[col][o.id] = o; wtMemo = {}; const r = rawOf(col, o); if (col === 'settings' && r.id === 'main') GMAIN = r; persist(col + '/' + r.id, () => B.put(col, r)); }
+function del(col, id) { delete S[col][id]; wtMemo = {}; const r = rawId(col, id); persist(col + '/' + r, () => B.del(col, r)); }
+const rput = (col, o) => B.put(col, rawOf(col, o)), rdel = (col, id) => B.del(col, rawId(col, id));
+function saveUsers(list) { USERS = list; const row = {id: 'members', list}; persist('settings/members', () => B.put('settings', row)); }
 let loadedAt = null;
 async function loadAll() {
   const d = await B.load();
-  for (const c of ['items', 'answers', 'days', 'settings']) { const m = {}; (d[c] || []).forEach(x => { if (x && x.id) m[x.id] = x; }); S[c] = m; }
+  const mem = (d.settings || []).find(x => x && x.id === 'members');
+  const ul = mem && Array.isArray(mem.list) ? mem.list.filter(u => u && UID_RE.test(String(u.id))) : [];
+  USERS = ul.length ? ul : DEF_USERS.slice();
+  if (!USERS.some(u => u.id === 'u1')) USERS.unshift(DEF_USERS[0]);
+  if (!USERS.some(u => u.id === UID)) UID = 'u1';
+  GMAIN = (d.settings || []).find(x => x && x.id === 'main') || {id: 'main'};
+  for (const c of ['items', 'answers', 'days', 'settings']) {
+    const m = {};
+    (d[c] || []).forEach(x => {
+      if (!x || !x.id) return; const id = String(x.id);
+      if (c === 'settings' && id === 'members') return;
+      if (isShared(c, id)) { m[id] = x; return; }
+      if (ownerOf(id) !== UID) return; // ほかの人の記録は読まない
+      const sid = UID === 'u1' ? id : id.slice(UID.length + 1);
+      m[sid] = sid === id ? x : {...x, id: sid};
+    });
+    S[c] = m;
+  }
   loadedAt = new Date(); wtMemo = {};
 }
 
@@ -524,6 +586,14 @@ function tsuikaItems(raw, type) {
   });
   return out;
 }
+/* まとまりの行き先：who（人のid、またはその配列）があればその人だけ。なければ grade（学年、またはその配列）の人。
+   どちらもなければ、はじめの人（u1）だけ（今までのまとまりはすべて u1 向け）。おためしの人は like の人として見る。 */
+function batchFor(b) {
+  const c = contentU();
+  if (b.who != null) { const w = [].concat(b.who).map(String); return w.includes(c.id) || w.includes(UID); }
+  if (b.grade != null) return [].concat(b.grade).map(Number).includes(+c.grade);
+  return c.id === 'u1';
+}
 async function importTsuika() {
   if (tsuikaBusy) return tsuikaBusy;
   tsuikaBusy = (async () => {
@@ -538,6 +608,7 @@ async function importTsuika() {
       // redo：取りこみ済みのまとまりでも、redo の印が新しければ一度だけやり直す（前の版で重なることばを飛ばしたときの上書き用。消したことばは戻さない）
       const redo = !!(done[b.id] && b.redo && done[b.id].redo !== String(b.redo));
       if (done[b.id] && !redo) continue;
+      if (!batchFor(b)) continue; // ほかの人（学年）向けのまとまりは取りこまない
       if (b.from && String(b.from) > t) continue; // 出しはじめる日より前は、まだ取りこまない
       const how = ['now', 'learn', 'cand'].includes(b.how) ? b.how : 'cand';
       const src = tStr(b.src, 40) || jd(t) + ' 追加';
@@ -561,23 +632,23 @@ async function importTsuika() {
         const {x} = r, id = 'c-' + b.id + '-' + x.n;
         if (redo && !r.dup && !(hasDup && replan(r))) continue; // やり直しでは、重なっていたことばと、その順番を合わせるための日づけだけを直す
         if (r.own && !r.dup) {
-          if (replan(r)) { const n = {...r.own, learnOn:learnDay(x.type)}; if (n.learnOn !== r.own.learnOn) { S.items[n.id] = n; writes.push(B.put('items', n)); changed++; } }
+          if (replan(r)) { const n = {...r.own, learnOn:learnDay(x.type)}; if (n.learnOn !== r.own.learnOn) { S.items[n.id] = n; writes.push(rput('items', n)); changed++; } }
           continue;
         }
         const same = r.dup || (x.type === 'm' ? items().find(i => i.kind === 'custom' && norm(i.q) === norm(x.q)) : null);
         if (same) {
           if (x.type === 'm') {
             // 文で答える問題はこれまでどおり：まちがえた問題として来たときだけ出し直しに入れる
-            if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:addDays(t, 1)}; S.items[n.id] = n; writes.push(B.put('items', n)); changed++; }
+            if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:addDays(t, 1)}; S.items[n.id] = n; writes.push(rput('items', n)); changed++; }
             continue;
           }
           const n = {...same, a:x.a, r:x.r, s:x.s, src};
           if (how === 'learn') Object.assign(n, {status:'learn', learnOn:learnDay(x.type), stage:0, due:''});
           else if (how === 'now' && !['active', 'wait'].includes(same.status)) Object.assign(n, {status:'active', stage:0, due:addDays(t, 1)});
-          S.items[n.id] = n; writes.push(B.put('items', n)); changed++;
+          S.items[n.id] = n; writes.push(rput('items', n)); changed++;
           for (const e of r.extra) {
-            if (nAns(e.id)) { if (e.status !== 'done') { const d = {...e, status:'done', due:''}; S.items[d.id] = d; writes.push(B.put('items', d)); } }
-            else { delete S.items[e.id]; writes.push(B.del('items', e.id)); }
+            if (nAns(e.id)) { if (e.status !== 'done') { const d = {...e, status:'done', due:''}; S.items[d.id] = d; writes.push(rput('items', d)); } }
+            else { delete S.items[e.id]; writes.push(rdel('items', e.id)); }
           }
           continue;
         }
@@ -587,7 +658,7 @@ async function importTsuika() {
         else if (how === 'learn') o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status:'learn', learnOn:learnDay(x.type), stage:0, due:'', added:t};
         else o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status: how === 'now' ? 'active' : 'cand', stage:0, due: how === 'now' ? addDays(t, 1) : '', added:t};
         o.by = 'claude';
-        S.items[id] = o; writes.push(B.put('items', o)); added++;
+        S.items[id] = o; writes.push(rput('items', o)); added++;
         if (x.type === 'k') kanji.push(x.a);
       }
       try { await Promise.all(writes); } catch (e) { return added + changed; } // 保存できなかったら、取りこみ済みにしない（次に開いたとき続きから）
@@ -598,7 +669,7 @@ async function importTsuika() {
     if (JSON.stringify(done) !== JSON.stringify(mark.done || {})) {
       const m = {id:'tsuika', done};
       S.settings.tsuika = m;
-      try { await B.put('settings', m); } catch (e) {}
+      try { await rput('settings', m); } catch (e) {}
     }
     if (kanji.length) soFetch(kanji.join(''));
     if (added + changed) toast('問題が ' + (added + changed) + ' こ追加されました');
@@ -1333,17 +1404,109 @@ async function pronRec(id, ans) {
 
 /* ---------- おうちの人 ---------- */
 let unlocked = false, armed = '', armT, sel = new Set(), mathDirty = false;
+// 暗証番号は全員で1つ（u1 の 'main' 行）。ほかの人を見ているときも、その行の pin だけを書きかえる
+const pinHash = () => (UID === 'u1' ? setting() : GMAIN).pin || '';
+function savePin(h) {
+  if (UID === 'u1') { put('settings', {...setting(), id: 'main', pin: h}); return; }
+  const g = {...GMAIN, id: 'main', pin: h}; GMAIN = g; persist('settings/main', () => B.put('settings', g));
+}
 async function hashPin(p) {
   const s = 'jishu-note:' + p;
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
   catch (e) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return 'x' + h; }
 }
 function renderLock() {
-  const has = !!setting().pin;
+  const has = !!pinHash();
   $('#lockmsg').textContent = has ? 'おうちの人の暗証番号を入れてください。' : 'はじめに、おうちの人だけが知っている暗証番号（4〜8けたの数字）を決めてください。お子さんが採点の画面を開けないようにします。';
   $('#pinbtn').textContent = has ? 'ひらく' : 'この番号に決める';
   $('#lock').hidden = unlocked; $('#oya').hidden = !unlocked;
 }
+/* ---------- 使う人の切りかえ ---------- */
+function openPick() {
+  $('#picklist').innerHTML = USERS.map(u => `<button class="btn${u.id === UID ? ' cur' : ''}" type="button" data-pick="${esc(u.id)}">${esc(uLabel(u))}${u.test ? ' <span class="ttag">おためし</span>' : ''}</button>`).join('');
+  $('#pickclose').hidden = !userPicked; $('#pick').hidden = false;
+}
+function closePick() { $('#pick').hidden = true; }
+async function switchUser(id) {
+  if (!USERS.some(u => u.id === id)) return;
+  closePick();
+  try { localStorage.setItem(USER_KEY, id); } catch (e) {}
+  userPicked = true;
+  if (id === UID) { render(); return; }
+  if (tsuikaBusy) { try { await tsuikaBusy; } catch (e) {} }
+  try { await Promise.all(Object.values(chain)); } catch (e) {} // 前の人の保存がおわってから
+  UID = id; usersDirty = false;
+  resetRev(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; sel.clear(); wuWeek = ''; wuDirty = false; mathDirty = false;
+  $('#load').hidden = false; $('#load').textContent = '読みこみ中…';
+  try { await loadAll(); } catch (x) { toast('読みこめませんでした。「最新にする」を押してください'); }
+  kgApply(); await withTimeout(importTsuika(), 5000); kgKeys(); ensureMath();
+  $('#load').hidden = true; render(); toast(uName(meU()) + 'のノートにしました');
+}
+$('#whobtn').addEventListener('click', openPick);
+$('#pickclose').addEventListener('click', closePick);
+$('#picklist').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) switchUser(b.dataset.pick); });
+function renderWho() {
+  const b = $('#whobtn'); b.hidden = !multiUser(); b.textContent = uName(meU()) + ' ▾';
+  const w = $('#oyawho'); if (w) { w.hidden = !multiUser(); w.innerHTML = `いま見ているのは <b>${esc(uLabel(meU()))}</b> のノートです。${meU().test ? '（おためし：お子さんの記録には入りません）' : ''} <button class="btn" type="button" data-uact="pick" style="min-height:40px;margin-left:6px">かえる</button>`; }
+}
+let usersDirty = false;
+function renderUsers() {
+  const box = $('#users'); if (!box || usersDirty) return;
+  const kids = USERS.filter(u => !u.test);
+  const gradeSel = (u) => `<select data-ug="${esc(u.id)}" aria-label="学年">${[1, 2, 3, 4, 5, 6].map(g => `<option value="${g}"${+u.grade === g ? ' selected' : ''}>${g}年</option>`).join('')}</select>`;
+  const likeSel = (u) => `<select data-ul="${esc(u.id)}" aria-label="同じ問題にする人">${kids.map(k => `<option value="${esc(k.id)}"${(u.like || 'u1') === k.id ? ' selected' : ''}>${esc(uLabel(k))}と同じ問題</option>`).join('')}</select>`;
+  box.innerHTML = `<div class="card"><p class="hint" style="margin-top:0">人ごとに、問題・進み具合・週末テスト・この画面の記録が分かれます。いままでの記録は、いちばん上の人のものです。名前はこの記録（スプレッドシート）だけに入ります。</p>
+${USERS.map(u => `<div class="urow"><div><label for="un-${esc(u.id)}" style="margin-top:0">${u.test ? 'おためし' : '名前'}</label><input type="text" id="un-${esc(u.id)}" data-un="${esc(u.id)}" value="${esc(u.name || '')}" placeholder="${esc(uName(u))}" maxlength="12" style="max-width:160px"></div>
+<div>${u.test ? likeSel(u) : gradeSel(u)}</div>
+${u.id === UID ? '<b style="padding:10px 0">いま使っている人</b>' : `<button class="btn" type="button" data-uact="use" data-u="${esc(u.id)}">この人にする</button>`}
+${u.id !== 'u1' ? `<button class="btn" type="button" data-uact="rm" data-u="${esc(u.id)}">一覧から外す</button>` : ''}
+${u.test && u.id === UID ? `<button class="btn red" type="button" data-uact="wipe">おためしの記録をぜんぶ消す</button>` : ''}</div>`).join('')}
+<div class="row" style="margin-top:12px"><button class="btn main" type="button" data-uact="save">名前・学年を保存する</button></div>
+<div class="row" style="margin-top:12px"><button class="btn" type="button" data-uact="addkid">子どもを追加する</button>${USERS.some(u => u.test) ? '' : '<button class="btn" type="button" data-uact="addtest">おためし（おうちの人）を追加する</button>'}</div>
+<p class="hint">おためしの人は、選んだ子と同じ問題でアプリを試せます。記録はその子とは別で、その子の週末テストや繰り越し、この画面の数には入りません。一覧から外しても、スプレッドシートの記録は残ります。</p>
+<p class="hint">ほかの端末でも、上の名前のボタンから人を選べます。その人用のリンクは「お子さん用のリンクをコピー」で作れます（いま使っている人が選ばれた状態で開きます）。</p></div>`;
+}
+function newUid() { let n = 2; while (USERS.some(u => u.id === 'u' + n)) n++; return 'u' + n; }
+function readUsers() {
+  return USERS.map(u => {
+    const n = {...u}, ni = document.querySelector(`[data-un="${u.id}"]`), gi = document.querySelector(`[data-ug="${u.id}"]`), li = document.querySelector(`[data-ul="${u.id}"]`);
+    if (ni) n.name = ni.value.trim().slice(0, 12);
+    if (gi) n.grade = +gi.value;
+    if (li) n.like = li.value;
+    return n;
+  });
+}
+async function wipeMe() {
+  const u = meU(); if (!u.test) return;
+  const ids = ['items', 'answers', 'days', 'settings'].flatMap(c => Object.keys(S[c]).filter(id => !isShared(c, id)).map(id => [c, id]));
+  if (!confirm(`「${uName(u)}」の記録（${ids.length} こ）をぜんぶ消して、はじめからにしますか？\nお子さんの記録は消えません。`)) return;
+  try { await Promise.all(Object.values(chain)); } catch (e) {}
+  let n = 0, bad = 0;
+  for (const [c, id] of ids) { if (meU().id !== u.id) break; try { await rdel(c, id); n++; } catch (e) { bad++; } if (n % 25 === 0) toast('消しています… ' + n + ' / ' + ids.length); }
+  try { await loadAll(); } catch (e) {}
+  resetRev(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; sel.clear();
+  kgApply(); await withTimeout(importTsuika(), 5000); kgKeys(); ensureMath(); render();
+  toast(bad ? '消せなかった記録が ' + bad + ' こあります。もう一度押してください' : 'おためしの記録を消しました');
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#users')) usersDirty = true; });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#users')) usersDirty = true; });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-uact]'); if (!b) return;
+  const act = b.dataset.uact;
+  if (act === 'pick') { openPick(); return; }
+  if (act === 'use') { usersDirty = false; switchUser(b.dataset.u); return; }
+  if (act === 'save') { saveUsers(readUsers()); usersDirty = false; kgApply(); kgKeys(); MS.math = null; mathKey = ''; render(); toast('保存しました'); return; }
+  if (act === 'addkid') { const l = readUsers(); l.push({id: newUid(), name: '妹', grade: 3}); saveUsers(l); usersDirty = false; render(); toast('子どもを追加しました。名前と学年を入れて保存してください'); return; }
+  if (act === 'addtest') { const l = readUsers(); l.push({id: newUid(), name: 'おうちの人', grade: 0, test: true, like: 'u1'}); saveUsers(l); usersDirty = false; render(); toast('おためしを追加しました'); return; }
+  if (act === 'rm') {
+    const u = USERS.find(x => x.id === b.dataset.u); if (!u || u.id === 'u1') return;
+    if (!confirm(`「${uName(u)}」を一覧から外しますか？\nスプレッドシートの記録は残ります。`)) return;
+    const l = readUsers().filter(x => x.id !== u.id); usersDirty = false;
+    if (u.id === UID) { saveUsers(l); switchUser('u1'); } else { saveUsers(l); render(); }
+    return;
+  }
+  if (act === 'wipe') { wipeMe(); return; }
+});
 let wuWeek = '', wuDirty = false;
 function wuWeeks() { const m = monOf(today()), l = []; for (let i = 0; i < 8; i++) l.push(addDays(m, i * 7)); return l; }
 function wuLabel(mon) { const i = Math.round((new Date(mon) - new Date(monOf(today()))) / 864e5 / 7); return jd(mon) + '〜' + jd(addDays(mon, 6)) + (i === 0 ? '　今週' : i === 1 ? '　来週' : ''); }
@@ -1409,6 +1572,7 @@ ${later.length ? `<p style="margin-bottom:0"><b>先のお休みの日</b></p><di
 function renderOya() {
   renderLock();
   if (!unlocked) return;
+  renderUsers(); $('#connlink').textContent = multiUser() ? uName(meU()) + '用のリンクをコピー' : 'お子さん用のリンクをコピー';
   $('#synced').textContent = API ? (loadedAt ? '読みこみ：' + loadedAt.getHours() + ':' + pad2(loadedAt.getMinutes()) : '') : 'おためし版';
   const W = waiting();
   $('#gcount').textContent = W.length ? W.length + ' こ' : '';
@@ -1569,7 +1733,7 @@ const MKEYS = Object.keys(MK);
 const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','godo','tai','fbun','kaku','tenkai','haya','kawa','sho10','hirei','bai','yakusu','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
 const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'godo', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai', 'haya', 'kawa', 'tai', 'sho10', 'hirei', 'bai', 'yakusu'];
-const mathMain = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
+const mathMain = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : uGrade() === 5 ? DEF_MATH.kinds.slice() : []; /* いまの算数の種類は5年生向け。ほかの学年の人は、おうちの人が選ぶまでお休み */ if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 /* 週ごとの単元：おうちの人が選んだ週は、その週（月〜日。漢字・英単語の週と同じ）の毎日の算数に、選んだ単元の問題だけを出す。
    記録の settings の 'weeks' 行に {w: {その週の月曜: [単元のid…]}} で入れる。選んでいない週は mathMain()（いつもの設定）のまま */
 const MU = [['sho10','整数と小数',['sho10']], ['tai','体積',['tai']], ['hirei','比例',['hirei']], ['dkake','小数のかけ算',['dmul','dkake']], ['dwari','小数のわり算',['ddiv','dwari']], ['wari','割合（1）',['wari']], ['godo','合同な図形',['godo']], ['seisu','整数（倍数と約数）',['bai','yakusu']], ['bunsu','分数（約分・通分・たし算ひき算・わり算と分数）',['yaku','tsu','fadd','fsub','fbun']], ['heikin','平均',['heikin']], ['tani','単位量あたりの大きさ',['tani']], ['men','面積',['men']], ['wari2','割合（2）',['wari2']], ['graf','割合のグラフ',['graf']], ['tak','正多角形と円',['tak','en']], ['kaku','角柱と円柱',['kaku','tenkai']], ['haya','速さ',['haya']], ['kawa','変わり方',['kawa']]];
@@ -3846,8 +4010,17 @@ async function loadKG() {
     const j = await r.json(), sets = (j && Array.isArray(j.sets) ? j.sets : []).filter(s => s && s.id && s.d && Array.isArray(s.d.q) && s.d.q.length === 3 && Array.isArray(s.w));
     const byW = {}, byS = {};
     sets.forEach((s, n) => { s.n = n; byS[s.id] = s; s.w.forEach(w => { byW[w.id] = w; }); });
-    KG = {sets, byW, byS};
+    const arr = v => v == null ? null : [].concat(v);
+    KG_ALL = {sets, byW, byS, who: arr(j.who) && arr(j.who).map(String), grade: arr(j.grade) && arr(j.grade).map(Number)};
+    kgApply();
   } catch (e) {}
+}
+/* 国語の読解とことばは、kokugo.json の who（人のid）か grade（学年）の人だけ。どちらもなければ u1（今の75日分は u1 向け） */
+let KG_ALL = null;
+function kgApply() {
+  if (!KG_ALL) { KG = null; return; }
+  const c = contentU(), on = KG_ALL.who ? KG_ALL.who.includes(c.id) || KG_ALL.who.includes(UID) : KG_ALL.grade ? KG_ALL.grade.includes(+c.grade) : c.id === 'u1';
+  KG = on ? KG_ALL : {sets: [], byW: {}, byS: {}};
 }
 const kgHash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 function kgOrder(key, n) { // 選たくしのならび（毎回同じ）。o[表示の位置] = もとの番号
@@ -4123,6 +4296,7 @@ function kgLogH() { // この1週間の国語
 function view() { return location.hash === '#oya' ? 'oya' : 'kyou'; }
 function render() {
   $('#date').textContent = jd(today());
+  renderWho();
   const v = view();
   $('#v-kyou').hidden = v !== 'kyou'; $('#v-oya').hidden = v !== 'oya';
   $('#n-kyou').setAttribute('aria-current', v === 'kyou' ? 'page' : 'false');
@@ -4294,21 +4468,21 @@ $('#savemath').addEventListener('click', () => {
 });
 $('#savepin').addEventListener('click', async () => {
   const p = $('#newpin').value.trim(); if (!/^\d{4,8}$/.test(p)) { toast('4〜8けたの数字にしてください'); return; }
-  put('settings', {...setting(), id:'main', pin: await hashPin(p)}); $('#newpin').value = ''; toast('暗証番号を変えました');
+  savePin(await hashPin(p)); $('#newpin').value = ''; toast('暗証番号を変えました');
 });
 async function tryPin() {
   const p = $('#pin').value.trim();
   if (!/^\d{4,8}$/.test(p)) { $('#pinerr').textContent = '4〜8けたの数字です'; return; }
   const h = await hashPin(p);
-  if (!setting().pin) { put('settings', {...setting(), id:'main', pin:h}); unlocked = true; }
-  else if (h === setting().pin) unlocked = true;
+  if (!pinHash()) { savePin(h); unlocked = true; }
+  else if (h === pinHash()) unlocked = true;
   else { $('#pinerr').textContent = '番号がちがいます'; return; }
   $('#pin').value = ''; $('#pinerr').textContent = ''; render();
 }
 $('#pinbtn').addEventListener('click', tryPin);
 $('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
 $('#lockbtn').addEventListener('click', () => { unlocked = false; location.hash = '#kyou'; render(); });
-$('#refresh').addEventListener('click', async () => { try { await loadAll(); await withTimeout(importTsuika(), 5000); await withTimeout(loadKG(), 5000); kgKeys(); ensureMath(); resetRev(); mathKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
+$('#refresh').addEventListener('click', async () => { try { await loadAll(); usersDirty = false; kgApply(); await withTimeout(importTsuika(), 5000); await withTimeout(loadKG(), 5000); kgKeys(); ensureMath(); resetRev(); mathKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
 $('#resetdemo').addEventListener('click', async () => { local.reset(); resetRev(); kgKeys(); mathKey = ''; MS.math = null; MS.rev = null; sel.clear(); await loadAll(); ensureMath(); render(); toast('はじめからにしました'); });
 window.addEventListener('hashchange', () => { render(); });
 document.addEventListener('toggle', e => { if (e.target.open) paintMinis(e.target); }, true);
@@ -4338,7 +4512,7 @@ $('#connsave').addEventListener('click', async () => {
   finally { $('#connsave').disabled = false; $('#connsave').textContent = 'つなぐ'; }
 });
 $('#connlink').addEventListener('click', async () => {
-  const url = location.origin + location.pathname + '#connect=' + b64e({api: API, key: KEY});
+  const url = location.origin + location.pathname + '#connect=' + b64e({api: API, key: KEY, ...(multiUser() ? {u: UID} : {})});
   try { await navigator.clipboard.writeText(url); toast('リンクをコピーしました。お子さんのスマホで開いてください'); }
   catch (x) { const o = $('#connout'); o.hidden = false; o.value = url; o.select(); toast('下のリンクを長押ししてコピーしてください'); }
 });
@@ -4367,10 +4541,11 @@ $('#connoff').addEventListener('click', () => {
     $('#demoday').addEventListener('change', e => { dayOverride = e.target.value; resetRev(); kgKeys(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; render(); toast('「' + jd(today()) + '」としてためします'); });
   }
   ensureMath(); render();
+  if (multiUser() && !userPicked) openPick(); // 人が2人以上いて、この端末でまだ選んでいないとき
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-23" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版23（5年の英単語149語、重なることばは新しいほうで上書き）</p>
+<p class="hint" id="ver" data-ver="20261220-24" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版24（姉妹・おためしで人を分けて使えるように）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
