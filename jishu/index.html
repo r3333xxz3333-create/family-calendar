@@ -159,6 +159,7 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .chip{min-height:44px;padding:6px 14px;border-radius:99px;border:2px solid var(--line);background:var(--bg);font:600 20px "Klee One",serif;cursor:pointer}
 .chip[aria-pressed=true]{border-color:var(--red);color:var(--red)}
 table{width:100%;border-collapse:collapse;font-size:15px}
+.pvt td,.pvt th{vertical-align:middle}.pvt tr.pvh td{background:var(--bg);font-size:14px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:13px;color:var(--sub);font-weight:500}
 .gr{display:grid;gap:12px}
@@ -231,6 +232,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <h2>英語 <small>英単語の出し直しと発音れんしゅう</small></h2>
   <div id="rev-e"></div>
   <div id="pron"></div>
+  <div id="pvtab"></div>
   <section id="prsec" hidden><h2>れんしゅう <small>何回でも書けます</small></h2><div id="prac"></div></section>
   <h2>算数 <small>出し直しと、きょうの問題</small></h2>
   <div id="rev-m"></div>
@@ -255,6 +257,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
    <div id="today"></div>
    <h2>週末テスト <small id="wtsub"></small></h2>
    <div id="wtest"></div>
+   <h2>英単語の発音の点数表 <small>単語ごとのいちばんいい点</small></h2>
+   <div id="pvt"></div>
    <h2>今週 <small>「先」は前の日に先にやった分。発音は英単語の発音チェック</small></h2>
    <div id="week"></div>
    <h2>算数の記録 <small>この1週間</small></h2>
@@ -1048,10 +1052,15 @@ function provResult(cls, big, sub, id) {
 }
 function savePron(id, sc, ok) {
   const d = {...day(today())}, o = (d.pv || {})[id] || {n: 0};
-  d.pv = {...(d.pv || {}), [id]: {n: (o.n || 0) + 1, ...(sc != null || o.best != null ? {best: Math.max(sc == null ? -1 : sc, o.best == null ? -1 : o.best)} : {}), ok: !!(o.ok || ok), last: sc == null ? (ok ? 'ok' : 'ng') : sc}};
+  /* h：その日の1回ずつの記録 [時刻, 点数か'o'(聞き取れた)/'x'(聞き取れなかった), 回数]。この版より前の分は、まとめて1つ（時刻「まえ」）にする */
+  let h = Array.isArray(o.h) ? o.h.slice() : (o.n ? [['まえ', o.best != null && o.best >= 0 ? o.best : (o.ok ? 'o' : 'x'), o.n]] : []);
+  const nw = new Date(); h.push([String(nw.getHours()).padStart(2, '0') + ':' + String(nw.getMinutes()).padStart(2, '0'), sc == null ? (ok ? 'o' : 'x') : sc, 1]);
+  if (h.length > 40) h = h.slice(h.length - 40);
+  d.pv = {...(d.pv || {}), [id]: {n: (o.n || 0) + 1, ...(sc != null || o.best != null ? {best: Math.max(sc == null ? -1 : sc, o.best == null ? -1 : o.best)} : {}), ok: !!(o.ok || ok), last: sc == null ? (ok ? 'ok' : 'ng') : sc, h}};
   d.pron = {...(d.pron || {})}; if (!d.pron[id]) d.pron[id] = new Date().toISOString();
   put('days', d);
   document.querySelectorAll('[data-act="pron"]').forEach(x => { if (x.dataset.id === id) x.setAttribute('aria-pressed', 'true'); });
+  renderPvTab();
 }
 /* 週末テストの発音は、その答え（answers）にも残す。おうちの人が採点のときに見る */
 function savePronAns(ansId, sc, ok) {
@@ -1060,6 +1069,44 @@ function savePronAns(ansId, sc, ok) {
   put('answers', {...a, pv: {n: (o.n || 0) + 1, ...(sc != null || o.best != null ? {best: Math.max(sc == null ? -1 : sc, o.best == null ? -1 : o.best)} : {}), ok: !!(o.ok || ok), last: sc == null ? (ok ? 'ok' : 'ng') : sc}});
 }
 const pvAnsTxt = v => !v ? 'まだ' : v.best != null && v.best >= 0 ? `いちばん ${v.best}点${v.ok ? '（○）' : '（△）'}` : v.ok ? '聞き取れた（○）' : '聞き取れなかった（△）';
+/* ---------- 英単語の発音の点数表：単語ごとのいちばんいい点（最高点）と、これまでの点 ----------
+   点数は記録（days の pv、週末テストの answers の pv）から毎回集めるので、新しく保存する場所はいりません。
+   最高点は、これまでのすべての日の記録の中でいちばん高い点です。記録が残っているかぎり消えません。 */
+const PVH = new Set(); let pvOpen = false;
+function pvStat(id) {
+  const st = {best: null, n: 0, ok: false, last: null, lastD: '', hist: []};
+  Object.values(S.days).filter(x => x && x.d && x.pv && x.pv[id]).sort((a, b) => a.d < b.d ? -1 : 1).forEach(x => {
+    const v = x.pv[id]; st.n += v.n || 0; if (v.ok) st.ok = true; st.lastD = x.d;
+    if (v.best != null && v.best >= 0) st.best = Math.max(st.best == null ? -1 : st.best, v.best);
+    const h = Array.isArray(v.h) && v.h.length ? v.h : [['まえ', v.best != null && v.best >= 0 ? v.best : (v.ok ? 'o' : 'x'), v.n || 1]];
+    h.forEach(([t, sc, c]) => { st.hist.push({d: x.d, t, s: sc, c: c || 1}); if (typeof sc === 'number') st.best = Math.max(st.best == null ? -1 : st.best, sc); });
+  });
+  answers().forEach(a => { if (a.item === id && a.pv && a.pv.best != null && a.pv.best >= 0) st.best = Math.max(st.best == null ? -1 : st.best, a.pv.best); });
+  const lx = st.lastD && S.days['d' + st.lastD] && S.days['d' + st.lastD].pv[id];
+  if (lx) st.last = Array.isArray(lx.h) && lx.h.length ? lx.h[lx.h.length - 1][1] : typeof lx.last === 'number' ? lx.last : lx.last === 'ok' ? 'o' : lx.last === 'ng' ? 'x' : null;
+  return st;
+}
+const pvScH = s => typeof s === 'number' ? s + '点' : s === 'o' ? '○' : s === 'x' ? '△' : '－';
+function pvWords() {
+  const ids = new Set(prWords(today()).map(i => i.id));
+  Object.values(S.days).forEach(x => { if (x && x.pv) Object.keys(x.pv).forEach(id => ids.add(id)); });
+  return [...ids].map(id => S.items[id]).filter(i => i && i.type === 'e').sort((x, y) => x.a.toLowerCase() < y.a.toLowerCase() ? -1 : 1);
+}
+function pvTableH(who) {
+  const ws = pvWords(); if (!ws.length) return '<p class="hint">まだ英単語がありません。</p>';
+  const rows = ws.map(i => {
+    const s = pvStat(i.id), open = PVH.has(i.id);
+    const best = s.best != null ? `<b style="font-size:19px;color:${s.best >= 80 ? 'var(--red)' : 'var(--ink)'}">${s.best}点</b>` : s.n ? (s.ok ? '○<small class="hint">（点数なし）</small>' : '△') : '<span class="hint">まだ</span>';
+    const hist = open ? `<tr class="pvh"><td colspan="6">${(() => { const byD = {}; s.hist.forEach(h => { (byD[h.d] = byD[h.d] || []).push(h); }); const ds = Object.keys(byD).sort().reverse(); return ds.length ? ds.map(d => `<div style="margin:2px 0"><b>${esc(jd(d))}</b>　${byD[d].map(h => h.t === 'まえ' ? `${h.c > 1 ? 'いちばん ' : ''}${pvScH(h.s)}${h.c > 1 ? `（${h.c}回）` : ''}` : `${pvScH(h.s)}<small class="hint">（${esc(h.t)}）</small>`).join('、')}</div>`).join('') : '<span class="hint">まだ記録がありません。</span>'; })()}</td></tr>` : '';
+    return `<tr><td class="en" style="font-weight:600">${esc(i.a)}</td><td>${esc(i.r)}</td><td style="white-space:nowrap">${best}</td><td style="white-space:nowrap">${s.last != null ? pvScH(s.last) : '－'}</td><td style="white-space:nowrap">${s.n ? s.n + '回' : '－'}</td><td>${s.n ? `<button class="btn" style="min-height:40px;padding:2px 10px;font-size:14px" data-act="pvh" data-id="${esc(i.id)}" aria-expanded="${open}">${open ? 'とじる' : '記録'}</button>` : ''}</td></tr>${hist}`;
+  }).join('');
+  return `<div style="overflow-x:auto"><table class="pvt"><thead><tr><th>英語</th><th>日本語</th><th>いちばん</th><th>さいきん</th><th>回数</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><p class="hint" style="margin:6px 0 0">「いちばん」は、これまでに言った中でいちばんいい点です。○△は点数が出ないとき（聞き取りだけ）の結果です。「記録」を押すと、日ごとの点が見られます。</p>`;
+}
+function renderPvTab() {
+  const k = $('#pvtab');
+  if (k && !$('#v-kyou').hidden) { const w = pvWords(); k.innerHTML = w.length ? `<details class="card" id="pvdet"${pvOpen ? ' open' : ''}><summary>発音の点数表（${w.length} 語）</summary>${pvTableH('k')}</details>` : ''; }
+  const o = $('#pvt'); if (o && !$('#v-oya').hidden) o.innerHTML = pvTableH('o');
+}
 async function recWav(ms, onReady) {
   const st = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}});
   const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
@@ -1203,6 +1250,7 @@ function renderOya() {
     const quota = we ? (wt.length ? `テスト ${wt.length}こ` : '－') : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
     rows += `<tr${fut ? ' style="opacity:.6"' : ''}><td>${esc(jd(dd))}</td><td>${fut && !early && !pd && !mm.length ? '－' : quota}</td><td>${as.length ? `○${o} ×${x}${w ? ' 待' + w : ''}` : '－'}</td><td>${(() => { const ew = enWordsOn(dd); return ew.length ? ew.filter(i => pronOf(dd, i.id)).length + '/' + ew.length : '－'; })()}</td><td>${dy.stamp ? '<span style="color:var(--red)">花</span>' : ''}</td></tr>`;
   }
+  renderPvTab();
   const late = items().filter(i => i.status === 'active' && i.due && i.due < t);
   $('#week').innerHTML = `<table><thead><tr><th>日</th><th>ノルマ（プリント・算数）</th><th>出し直し</th><th>発音</th><th>確認</th></tr></thead><tbody>${rows}</tbody></table>` + (late.length ? `<p class="note">予定の日を過ぎた出し直しが ${late.length} こあります：${late.map(i => esc(i.a)).join('、')}</p>` : '');
 
@@ -1740,7 +1788,7 @@ function render() {
   $('#v-kyou').hidden = v !== 'kyou'; $('#v-oya').hidden = v !== 'oya';
   $('#n-kyou').setAttribute('aria-current', v === 'kyou' ? 'page' : 'false');
   $('#n-oya').setAttribute('aria-current', v === 'oya' ? 'page' : 'false');
-  if (v === 'kyou') { renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPrac(); renderMath(); }
+  if (v === 'kyou') { renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); }
   else renderOya();
 }
 
@@ -1756,6 +1804,7 @@ document.addEventListener('click', async e => {
   else if (act === 'mk') mathKey_(b.dataset.c, b.dataset.k);
   else if (act === 'mhint') { const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return; s.hint = Math.min(2, (s.hint || 0) + 1); const el = document.getElementById('hb-' + c); if (el) el.outerHTML = hintAreaH(c); }
   else if (act === 'pronrec' || act === 'pronagain') pronRec(b.dataset.id, b.dataset.ans || '');
+  else if (act === 'pvh') { const id = b.dataset.id; if (PVH.has(id)) PVH.delete(id); else PVH.add(id); renderPvTab(); }
   else if (act === 'prstop') { if (PREC.phase === 'rec' && PREC.stop) PREC.stop(); }
   else if (act === 'prcancel') { if (PREC.phase === 'ready') { PREC.phase = 'cancel'; provClose(); } }
   else if (act === 'provclose') { if (!PREC.id) provClose(); }
@@ -1904,6 +1953,7 @@ $('#refresh').addEventListener('click', async () => { try { await loadAll(); awa
 $('#resetdemo').addEventListener('click', async () => { local.reset(); resetRev(); mathKey = ''; MS.math = null; MS.rev = null; sel.clear(); await loadAll(); ensureMath(); render(); toast('はじめからにしました'); });
 window.addEventListener('hashchange', () => { render(); });
 document.addEventListener('toggle', e => { if (e.target.open) paintMinis(e.target); }, true);
+document.addEventListener('toggle', e => { if (e.target.id === 'pvdet') pvOpen = e.target.open; }, true);
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !API) return;
   if (['k', 'e', 't', 'l', 'p'].some(q => RQ[q] && RQ[q].pad && RQ[q].pad.order.length)) return;
@@ -1959,7 +2009,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-2" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版2（週10この週末テストと繰り越し・発音の大きな表示）</p>
+<p class="hint" id="ver" data-ver="20261220-3" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版3（英単語の発音の点数表）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
