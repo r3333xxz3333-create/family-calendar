@@ -1424,11 +1424,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','fbun','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -2096,6 +2096,83 @@ function dwHint(p) {
     p.s ? '1m あたりの重さ ＝ 重さ ÷ 長さ。1m より短いので、答えは重さより大きくなるよ。' : '1m あたりのねだん ＝ 代金 ÷ 長さ。'][t];
   return [hLoc('warizan', W[0], W[1]), H2];
 }
+/* ---------- 分数とわり算・小数・分数倍（解説プリント15） ---------- */
+const FB_IT = [['ジュース', 'L', '人で等しく分けます。1人分'], ['リボン', 'm', '人で等しく分けます。1人分'], ['さとう', 'kg', 'つのふくろに等しく分けます。1ふくろ分'], ['水', 'L', 'つのバケツに等しく分けます。1つ分']];
+const FB_RB = [['赤', '青', '黄'], ['白', '緑', '黄色'], ['ピンク', '水色', 'むらさき']];
+const FB_U = ['kg', 'cm', 'L', '人', 'm'];
+const frQ = (n, d) => `<span class="fr"><i>${n}</i><i>${d}</i></span>`;
+function genFbun() {
+  const k = 'fbun', t = ri(0, 9);
+  if (t === 0) { let b, a; do { b = ri(2, 12); a = ri(1, 20); } while (a % b === 0); return {k, t, x: a, y: b}; }
+  if (t === 1) { let m, n; do { m = ri(1, 9); n = ri(2, 9); } while (m % n === 0); return {k, t, c: ri(0, FB_IT.length - 1), x: m, y: n}; }
+  if (t === 2) { let n, d; do { d = ri(2, 12); n = ri(1, 20); } while (n % d === 0 || gcd(n, d) !== 1); return {k, t, s: ri(0, 1), x: n, y: d}; }
+  if (t === 3) { let n, d; do { d = pick([2, 4, 5, 8, 10, 20, 25]); n = ri(1, d * 3); } while (n % d === 0 || gcd(n, d) !== 1); return {k, t, x: n, y: d}; }
+  if (t === 4) { let n, d; do { d = pick([3, 6, 7, 9, 11, 12]); n = ri(1, d * 3); } while (n % d === 0 || gcd(n, d) !== 1); return {k, t, x: n, y: d}; }
+  if (t === 5) {
+    let n, d, f, z;
+    do { d = pick([4, 5, 8, 20, 25]); n = ri(1, d - 1); f = n * 1000 / d; z = Math.round(f / 10) + pick([-15, -10, -5, -3, 3, 5, 10, 15]); } while (gcd(n, d) !== 1 || z < 1 || z > 99 || z * 10 === f || z % 10 === 0 && Math.random() < 0.5);
+    return {k, t, x: n, y: d, z};
+  }
+  if (t === 6) { const p = pick([1, 2, 2, 3]); let v; do v = p === 1 ? ri(1, 39) : p === 2 ? ri(1, 299) : ri(1, 999); while (v % 10 === 0); return {k, t, z: v, p}; }
+  if (t === 7) return {k, t, s: Math.random() < 0.7 ? 0 : 1, x: ri(2, 15), y: pick([1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9])};
+  if (t === 8) { const c = ri(0, FB_RB.length - 1); let L, i, j; do { L = [0, 0, 0].map(() => ri(4, 18) * 5); i = ri(0, 2); j = ri(0, 2); } while (i === j || L[0] === L[1] || L[1] === L[2] || L[0] === L[2] || L[i] % L[j] === 0); return {k, t, c, L, i, j}; }
+  let a, b; do { a = ri(2, 20); b = ri(2, 20); } while (a === b || a % b === 0); return {k, t, u: ri(0, FB_U.length - 1), x: a, y: b};
+}
+function fbFr(n, d, unit) { const g = gcd(n, d); return {f: 'mix', n: n / g, d: d / g, unit: unit || ''}; }
+function fbAns(p) {
+  const t = p.t;
+  if (t === 0) return fbFr(p.x, p.y);
+  if (t === 1) return fbFr(p.x, p.y, FB_IT[p.c][1]);
+  if (t === 2) return {f: 'dec', v: (p.s === 0 ? p.y : p.x) * 1000};
+  if (t === 3) return {f: 'dec', v: p.x * 1000 / p.y};
+  if (t === 4) return {f: 'dec', v: Math.floor((Math.floor(p.x * 1000 / p.y) + 5) / 10) * 10, pre: '約'};
+  if (t === 5) return {f: 'dec', v: Math.max(p.x * 1000 / p.y, p.z * 10)};
+  if (t === 6) return fbFr(p.z, Math.pow(10, p.p));
+  if (t === 7) return {f: 'dec', v: (p.s === 0 ? p.x * p.y : p.x) * 1000};
+  if (t === 8) return fbFr(p.L[p.i], p.L[p.j], '倍');
+  return fbFr(p.x, p.y, '倍');
+}
+function fbQ(p) {
+  const t = p.t, F = frH(p.x || 1, p.y || 1);
+  if (t === 0) return `${p.x} ÷ ${p.y} の商を、分数で表しましょう。`;
+  if (t === 1) { const it = FB_IT[p.c]; return `${it[0]}が ${p.x}${it[1]} あります。${p.y}${it[2]}は何${it[1]}ですか。分数で答えましょう。`; }
+  if (t === 2) return p.s === 0 ? `□にあてはまる数は？　${F} ＝ ${p.x} ÷ □` : `□にあてはまる数は？　□ ÷ ${p.y} ＝ ${F}`;
+  if (t === 3) return `${F} を小数で表しましょう。`;
+  if (t === 4) return `${F} を小数で表しましょう。わり切れないので、四捨五入して ${frH(1, 100)} の位までの小数で答えましょう。`;
+  if (t === 5) return `${F} と ${decS(p.z, 2)} では、どちらが大きいですか。<br><small class="hint">大きいほうを、小数で入れよう</small>`;
+  if (t === 6) return `${decS(p.z, p.p)} を分数で表しましょう。`;
+  if (t === 7) return p.s === 0 ? (p.y === 1 ? `${p.x} を、分母が 1 の分数で表しましょう。　${p.x} ＝ ${frQ('□', 1)}` : `${p.x} を、分母が ${p.y} の分数で表しましょう。　${p.x} ＝ ${frQ('□', p.y)}`) : `${frH(p.x * p.y, p.y)} を整数で表しましょう。`;
+  if (t === 8) { const N = FB_RB[p.c]; return `リボンの長さは、${N[0]} ${p.L[0]}cm、${N[1]} ${p.L[1]}cm、${N[2]} ${p.L[2]}cm です。${N[p.i]}のリボンの長さは、${N[p.j]}のリボンの長さの何倍ですか。分数で答えましょう。`; }
+  const u = FB_U[p.u]; return `${p.x}${u} は、${p.y}${u} の何倍ですか。分数で答えましょう。`;
+}
+function fbExpl(p) {
+  const t = p.t, red = (n, d) => gcd(n, d) > 1 ? ` ＝ ${frH(n / gcd(n, d), d / gcd(n, d))}（${gcd(n, d)} で約分）` : '';
+  if (t === 0 || t === 1) return `わられる数の ${p.x} が分子、わる数の ${p.y} が分母。${p.x} ÷ ${p.y} ＝ ${frH(p.x, p.y)}${red(p.x, p.y)}`;
+  if (t === 2) return p.s === 0 ? `分母がわる数。${frH(p.x, p.y)} ＝ ${p.x} ÷ ${p.y}` : `分子がわられる数。${p.x} ÷ ${p.y} ＝ ${frH(p.x, p.y)}`;
+  if (t === 3) return `分子 ÷ 分母。${p.x} ÷ ${p.y} ＝ ${decS(p.x * 1000 / p.y, 3)}`;
+  if (t === 4) { const th = Math.floor(p.x * 1000 / p.y); return `${p.x} ÷ ${p.y} ＝ ${decS(th, 3)}…。${frH(1, 1000)} の位の ${th % 10} を四捨五入して ${decS(fbAns(p).v, 3)}`; }
+  if (t === 5) { const f = p.x * 1000 / p.y; return `${frH(p.x, p.y)} ＝ ${p.x} ÷ ${p.y} ＝ ${decS(f, 3)}。${decS(f, 3)} と ${decS(p.z, 2)} をくらべると、${f > p.z * 10 ? frH(p.x, p.y) + '（' + decS(f, 3) + '）' : decS(p.z, 2)} のほうが大きい。`; }
+  if (t === 6) { const D = Math.pow(10, p.p); return `${decS(p.z, p.p)} は ${decS(1, p.p)} の ${p.z}こ分なので ${frH(p.z, D)}${red(p.z, D)}`; }
+  if (t === 7) return p.s === 0 ? (p.y === 1 ? `整数は、1 を分母とする分数とみる。${p.x} ＝ ${frH(p.x, 1)}` : `分子 ＝ 整数 × 分母。${p.x} × ${p.y} ＝ ${p.x * p.y} なので ${frH(p.x * p.y, p.y)}`) : `分子 ÷ 分母。${p.x * p.y} ÷ ${p.y} ＝ ${p.x}`;
+  if (t === 8) { const N = FB_RB[p.c], a = p.L[p.i], b = p.L[p.j]; return `もとにする量は${N[p.j]}（「の」がついているほう）。くらべる量 ÷ もとにする量。${a} ÷ ${b} ＝ ${frH(a, b)}${red(a, b)}`; }
+  return `くらべる量 ÷ もとにする量。${p.x} ÷ ${p.y} ＝ ${frH(p.x, p.y)}${red(p.x, p.y)}`;
+}
+function fbHint(p) {
+  const t = p.t;
+  const W = [[1, 'ポイント1と例題2'], [1, '例題1'], [1, 'ポイント2と例題3'], [2, 'ポイント3と例題4'], [2, '例題5'], [2, 'ポイント4と例題6'], [3, p.z > Math.pow(10, p.p || 1) ? 'ポイント5と例題8' : 'ポイント5と例題7'], [3, 'ポイント6と例題9'], [4, 'ポイント7と例題10'], [4, 'ポイント7と例題11']][t];
+  const H2 = [
+    '÷ の前の数（わられる数）が分子、うしろの数（わる数）が分母だよ。約分できるか見てね。',
+    `全部の量 ÷ 分ける数。${p.x} ÷ ${p.y} を分数にしよう。`,
+    p.s === 0 ? '分数 ＝ 分子 ÷ 分母。わる数は分母だよ。' : '分数 ＝ 分子 ÷ 分母。わられる数は分子だよ。',
+    `分子 ÷ 分母。${p.x} ÷ ${p.y} を、わり切れるまで計算しよう。`,
+    `${p.x} ÷ ${p.y} を ${frH(1, 1000)} の位まで計算して、${frH(1, 1000)} の位を四捨五入しよう。`,
+    `${frH(p.x || 1, p.y || 1)} を小数になおしてから、くらべよう。`,
+    `小数第${['', '一', '二', '三'][p.p || 1]}位までの小数なので、分母を ${Math.pow(10, p.p || 1)} にしよう。さいごに約分してね。`,
+    p.s === 1 ? '分子 ÷ 分母 を計算しよう。' : p.y === 1 ? '整数は、1 を分母とする分数とみることができるよ。' : '分子 ＝ 整数 × 分母 だよ。',
+    t === 8 ? `「${FB_RB[p.c][p.j]}の何倍」なので、${FB_RB[p.c][p.j]}がもとにする量。くらべる量 ÷ もとにする量 だよ。` : '',
+    '「〜の何倍」の「〜」がもとにする量。くらべる量 ÷ もとにする量 だよ。'][t];
+  return [hLoc('fb', W[0], W[1]), H2];
+}
 function genMath(k) {
   if (k === 'yaku') { const [n, d] = properFr(9), m = ri(2, 6); return {k, n: n * m, d: d * m}; }
   if (k === 'tsu') { const [a, b] = frPair(48); return {k, a, b}; }
@@ -2140,6 +2217,7 @@ function genMath(k) {
   if (k === 'wari2') return genWari2();
   if (k === 'dkake') return genDkake();
   if (k === 'dwari') return genDwari();
+  if (k === 'fbun') return genFbun();
   if (k === 'tani') {
     const t = ri(0, 7);
     if (t === 0) { const m = pick([2, 4, 5, 8, 10]); let h; do h = ri(m + 1, m * 3); while (h % m === 0); return {k, t, m, h}; }
@@ -2217,12 +2295,13 @@ function mathAns(p) {
   if (k === 'wari2') return wari2Ans(p);
   if (k === 'dkake') return dkAns(p);
   if (k === 'dwari') return dwAns(p);
+  if (k === 'fbun') return fbAns(p);
   if (k === 'dmul') return {f:'dec', v: p.x * p.y * 10};
   if (k === 'ddiv') return {f:'dec', v: p.q * 100};
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5);
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -2287,6 +2366,7 @@ function probH(p) {
   if (k === 'wari2') return wari2Q(p);
   if (k === 'dkake') return dkQ(p);
   if (k === 'dwari') return dwQ(p);
+  if (k === 'fbun') return fbQ(p);
   if (k === 'custom') return esc(p.q);
   if (p.t === 6) return `円の中心のまわりを ${p.g}° ずつ区切ると、正多角形はかけますか。かけるなら名前を、かけないならそのわけを書きましょう。`;
   if (p.t === 7) return '正六角形は、円のまわりをコンパスで半径の長さずつ区切るとかけます。それはなぜですか。わけを書きましょう。';
@@ -2364,11 +2444,12 @@ function explH(p) {
   if (k === 'wari2') return wari2Expl(p);
   if (k === 'dkake') return dkExpl(p);
   if (k === 'dwari') return dwExpl(p);
+  if (k === 'fbun') return fbExpl(p);
   if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', fb:'分数（わり算・小数・分数倍）', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -2406,6 +2487,7 @@ function hintOf(p) {
   if (k === 'wari2') return wari2Hint(p);
   if (k === 'dkake') return dkHint(p);
   if (k === 'dwari') return dwHint(p);
+  if (k === 'fbun') return fbHint(p);
   if (k === 'setsu') {
     const S7 = [['tsu', 1, '例題4', '通分して分母をそろえてから、分子をくらべよう。'], ['dec', 1, 'ポイント2と例題4', 'かける数が 1 より大きいか、小さいかを見よう。'], ['dec', 2, 'ポイント4と例題7', 'わる数が 1 より大きいか、小さいかを見よう。'],
       ['yaku', 1, 'ポイント4と例題4', '分母と分子を、1 より大きい同じ数でわれるか、2、3、5、7…でためそう。'], ['tsu', 1, 'ポイント2と例題3', p.a ? `${p.a[1]} と ${p.b[1]} の最小公倍数を考えよう。` : ''], ['bun', 1, 'ポイント3と例題5', '平均 ＝ 合計 ÷ 個数 だよ。'],
@@ -2832,7 +2914,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-13" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版13（算数に「割合（2）」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-14" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版14（算数に「分数とわり算・小数・分数倍」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
