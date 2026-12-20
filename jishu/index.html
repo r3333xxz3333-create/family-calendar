@@ -568,13 +568,22 @@ const rawOf = (col, o) => UID === 'u1' || isShared(col, o.id) ? o : {...o, id: p
 const rawId = (col, id) => isShared(col, id) ? id : pfx() + id;
 const ownerOf = id => { const m = /^(u[0-9a-z]{1,6})_/.exec(id); return m ? m[1] : 'u1'; };
 const meU = () => USERS.find(u => u.id === UID) || USERS[0];
-const contentU = () => { const u = meU(); return u.test && u.like && u.like !== u.id ? USERS.find(x => x.id === u.like && !x.test) || u : u; };
+const contentU = () => { const u = meU(), lk = u.like || 'u1'; return u.test && lk !== u.id ? USERS.find(x => x.id === lk && !x.test) || u : u; };
+/* おためしの人は、まねをする人（like）と同じにする（本人 12/20「おうちの人のアカウントも…同じ仕様に」）。記録は別。
+   ・設定の 'main'（プリント・算数）・'weeks'（週ごとの単元）・'off'（勉強しない日）は、読みこみのたびにまねをする人の行を使う（おためしからは保存しない・変えない）
+   ・ことばは mirrorLike で合わせる：まねをする人にあって、おためしにないことばを写す。まだ書いていない覚える字の日（learnOn）と、意味・読み・例文を合わせる
+   ・まねをする人の記録には、なにも書かない */
+const likeU = () => { const u = meU(), c = contentU(); return u.test && c.id !== u.id ? c : null; };
+const MIR_SET = ['main', 'weeks', 'off'];
+let LIKE = null; // おためしのとき、まねをしている人の items と settings（id の頭はとったもの）。読むだけ
+function mirBlock() { const L = likeU(); if (!L) return false; toast(`おためしは「${uName(L)}」と同じ設定・予定です。変えるときは、上の名前ボタンで「${uName(L)}」を選んでから変えてください`); return true; }
+const mirKey = x => !x ? '' : x.type === 'k' || x.type === 'e' ? x.type + ':' + norm(x.a) : x.type === 'm' && x.kind === 'custom' ? 'q:' + norm(x.q) : '';
 const uName = u => !u ? '' : u.name || (u.test ? 'おためし' : u.id === 'u1' ? 'お姉ちゃん' : '名前なし');
 const uLabel = u => uName(u) + (u.test ? '' : u.grade ? '（' + u.grade + '年）' : '');
 const uGrade = () => +contentU().grade || 0;
 const multiUser = () => USERS.length > 1;
 function put(col, o) { S[col][o.id] = o; wtMemo = {}; const r = rawOf(col, o); if (col === 'settings' && r.id === 'main') GMAIN = r; persist(col + '/' + r.id, () => B.put(col, r)); }
-function del(col, id) { delete S[col][id]; wtMemo = {}; const r = rawId(col, id); persist(col + '/' + r, () => B.del(col, r)); }
+function del(col, id) { if (col === 'items' && likeU()) mirGone(S.items[id]); delete S[col][id]; wtMemo = {}; const r = rawId(col, id); persist(col + '/' + r, () => B.del(col, r)); }
 const rput = (col, o) => B.put(col, rawOf(col, o)), rdel = (col, id) => B.del(col, rawId(col, id));
 function saveUsers(list) { USERS = list; const row = {id: 'members', list}; persist('settings/members', () => B.put('settings', row)); }
 let loadedAt = null;
@@ -598,7 +607,58 @@ async function loadAll() {
     });
     S[c] = m;
   }
+  const L = likeU(); LIKE = null;
+  if (L) {
+    LIKE = {items: {}, settings: {}};
+    for (const c of ['items', 'settings']) (d[c] || []).forEach(x => {
+      if (!x || !x.id) return; const id = String(x.id);
+      if (isShared(c, id) || (c === 'settings' && id === 'members') || ownerOf(id) !== L.id) return;
+      const sid = L.id === 'u1' ? id : id.slice(L.id.length + 1);
+      LIKE[c][sid] = sid === id ? x : {...x, id: sid};
+    });
+    MIR_SET.forEach(k => { const r = LIKE.settings[k]; if (r) { const o = {...r, _mir: true}; delete o.pin; S.settings[k] = o; } else delete S.settings[k]; });
+  }
   loadedAt = new Date(); wtMemo = {};
+}
+function mirGone(it) { // おためしでことばを消したときは、もう写さない
+  const k = mirKey(it); if (!k) return;
+  const m = S.settings.mirror || {id: 'mirror', cp: [], gone: []}, gone = Array.isArray(m.gone) ? m.gone : [];
+  if (gone.includes(k)) return;
+  put('settings', {...m, cp: (m.cp || []).filter(x => x !== k), gone: [...gone, k].slice(-300)});
+}
+async function mirrorLike() {
+  const L = likeU(); if (!L || !LIKE || UID !== meU().id) return 0;
+  const m = S.settings.mirror || {id: 'mirror', cp: [], gone: []};
+  const cp = new Set(Array.isArray(m.cp) ? m.cp : []), gone = new Set(Array.isArray(m.gone) ? m.gone : []);
+  const t = today(), writes = [], hasAns = new Set(answers().map(a => a.item)), idx = new Map();
+  items().forEach(i => { const k = mirKey(i); if (k && !(idx.has(k) && hasAns.has(idx.get(k).id))) idx.set(k, i); });
+  const seen = new Set(); let n = 0;
+  Object.values(LIKE.items).forEach(x => {
+    if (!x || !x.id || /^m-/.test(String(x.id))) return; // 算数の自動の問題は、それぞれで作る
+    const k = mirKey(x); if (!k || seen.has(k)) return; seen.add(k);
+    const mine = idx.get(k);
+    if (!mine) {
+      if (gone.has(k) || x.status === 'done') return;
+      let id = String(x.id); if (S.items[id]) id += '-' + Math.random().toString(36).slice(2, 6);
+      const o = {...x, id}; if (o.due && o.due < t) o.due = t;
+      S.items[id] = o; writes.push(() => rput('items', o)); cp.add(k); n++; return;
+    }
+    const o = {...mine};
+    ['a', 'r', 's', 'src'].forEach(f => { if (x[f] !== undefined && x[f] !== o[f]) o[f] = x[f]; });
+    if (x.status === 'learn' && o.status === 'learn' && x.learnOn && x.learnOn !== o.learnOn && !hasAns.has(o.id)) o.learnOn = x.learnOn;
+    if (JSON.stringify(o) !== JSON.stringify(mine)) { S.items[o.id] = o; writes.push(() => rput('items', o)); n++; }
+  });
+  [...cp].forEach(k => { // 写したことばを、まねをしている人が消したときは、おためしからも消す（答えたことばは残す）
+    if (seen.has(k)) return; const mine = idx.get(k); cp.delete(k);
+    if (mine && !hasAns.has(mine.id)) { delete S.items[mine.id]; writes.push(() => rdel('items', mine.id)); n++; }
+  });
+  if (!writes.length && cp.size === (m.cp || []).length) return 0;
+  await runSlow(writes);
+  const nm = {...m, cp: [...cp]};
+  if (JSON.stringify(nm) !== JSON.stringify(m)) { S.settings.mirror = nm; try { await rput('settings', nm); } catch (e) {} }
+  wtMemo = {}; LQ.key = '';
+  if (n) setTimeout(() => { const l = document.getElementById('load'); if (l && l.hidden && !padBusy()) render(); }, 0);
+  return n;
 }
 
 /* ---------- Claude からの追加（tsuika.json） ----------
@@ -647,7 +707,7 @@ async function runSlow(fns) {
 }
 async function importTsuika() {
   if (tsuikaBusy) return tsuikaBusy;
-  tsuikaBusy = (async () => {
+  tsuikaBusy = (async () => { const n = await (async () => {
     let j;
     try { const r = await fetch(TSUIKA_URL + '?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return 0; j = await r.json(); } catch (e) { return 0; }
     const batches = (j && Array.isArray(j.batches)) ? j.batches : [];
@@ -748,7 +808,7 @@ async function importTsuika() {
     // 時間がかかって、画面を先に出したあとで入ったときも一覧に出るように、書いているとちゅうでなければ出し直す
     if (added + changed) setTimeout(() => { const l = document.getElementById('load'); if (l && l.hidden && !padBusy()) render(); }, 0);
     return added + changed;
-  })();
+  })(); let mn = 0; try { mn = await mirrorLike(); } catch (e) {} return n + mn; })();
   try { return await tsuikaBusy; } finally { tsuikaBusy = null; }
 }
 const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(0), ms))]);
@@ -1521,7 +1581,7 @@ $('#pickclose').addEventListener('click', closePick);
 $('#picklist').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) switchUser(b.dataset.pick); });
 function renderWho() {
   const b = $('#whobtn'); b.hidden = !multiUser(); b.textContent = uName(meU()) + ' ▾';
-  const w = $('#oyawho'); if (w) { w.hidden = !multiUser(); w.innerHTML = `いま見ているのは <b>${esc(uLabel(meU()))}</b> のノートです。${meU().test ? '（おためし：お子さんの記録には入りません）' : ''} <button class="btn" type="button" data-uact="pick" style="min-height:40px;margin-left:6px">かえる</button>`; }
+  const w = $('#oyawho'); if (w) { w.hidden = !multiUser(); w.innerHTML = `いま見ているのは <b>${esc(uLabel(meU()))}</b> のノートです。${likeU() ? `（おためし：問題・予定・設定は「${esc(uName(likeU()))}」と同じで、記録だけ別。設定や出題日を変えるときは「${esc(uName(likeU()))}」を選んでください）` : meU().test ? '（おためし：お子さんの記録には入りません）' : ''} <button class="btn" type="button" data-uact="pick" style="min-height:40px;margin-left:6px">かえる</button>`; }
 }
 let usersDirty = false;
 function renderUsers() {
@@ -1552,7 +1612,7 @@ function readUsers() {
 }
 async function wipeMe() {
   const u = meU(); if (!u.test) return;
-  const ids = ['items', 'answers', 'days', 'settings'].flatMap(c => Object.keys(S[c]).filter(id => !isShared(c, id)).map(id => [c, id]));
+  const ids = ['items', 'answers', 'days', 'settings'].flatMap(c => Object.keys(S[c]).filter(id => !isShared(c, id) && !S[c][id]._mir).map(id => [c, id]));
   if (!confirm(`「${uName(u)}」の記録（${ids.length} こ）をぜんぶ消して、はじめからにしますか？\nお子さんの記録は消えません。`)) return;
   try { await Promise.all(Object.values(chain)); } catch (e) {}
   let n = 0, bad = 0;
@@ -1601,21 +1661,23 @@ function renderWunit() {
     const us = [...box.querySelectorAll('[data-act="wuset"]')].filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.u);
     if (!us.length) { toast('単元を1つ以上選んでください（やめるときは「この週の選択をやめる」）'); return; }
     if (!us.some(u => MU_BY[u])) { toast('文章題・説明する問題のほかに、単元も1つ以上選んでください'); return; }
-    wuSave(wuWeek, us); toast(wuLabel(wuWeek).split('　')[0] + 'の週を保存しました');
+    if (wuSave(wuWeek, us)) toast(wuLabel(wuWeek).split('　')[0] + 'の週を保存しました');
   });
-  $('#wuclear').addEventListener('click', () => { wuSave(wuWeek, null); toast('この週は、いつもの設定にもどしました'); });
+  $('#wuclear').addEventListener('click', () => { if (wuSave(wuWeek, null)) toast('この週は、いつもの設定にもどしました'); });
 }
 function wuSave(mon, us) {
+  if (mirBlock()) return false;
   const old = weekRow().w || {}, w = {}, keep = addDays(monOf(today()), -56);
   Object.keys(old).forEach(k => { if (k >= keep && k !== mon && Array.isArray(old[k]) && old[k].length) w[k] = old[k]; });
   if (us) w[mon] = us;
-  put('settings', {id:'weeks', w}); wuDirty = false; MS.math = null; mathKey = ''; $('#wunit').innerHTML = ''; render();
+  put('settings', {id:'weeks', w}); wuDirty = false; MS.math = null; mathKey = ''; $('#wunit').innerHTML = ''; render(); return true;
 }
 /* 勉強しない日を選ぶ画面：今週から4週間の平日を押して、休みにする・もどす（押すとすぐ保存）。それより先は日づけで入れる */
 function offSave(d, on) {
+  if (mirBlock()) return false;
   const keep = addDays(today(), -60), set = new Set([...offS()].filter(x => x >= keep));
   if (on) set.add(d); else set.delete(d);
-  put('settings', {id:'off', d: [...set].sort()}); offShift(d, on); MS.math = null; mathKey = ''; LQ.key = ''; resetRev(); render();
+  put('settings', {id:'off', d: [...set].sort()}); offShift(d, on); MS.math = null; mathKey = ''; LQ.key = ''; resetRev(); render(); return true;
 }
 function offShift(d, on) { // 勉強しない日を入れた・取り消したあと、まだ書いていない覚える字を1つ先（取り消しは1つ前）の勉強日へずらす
   const t = today(), from = d > t ? d : t;
@@ -1640,7 +1702,7 @@ ${later.length ? `<p style="margin-bottom:0"><b>先のお休みの日</b></p><di
     if (isWE(d)) { toast('土曜・日曜は、もともとノルマがお休みです。平日を選んでください'); return; }
     if (d < addDays(t, -60)) { toast('2か月より前の日は選べません'); return; }
     if (isOff(d)) { toast(jd(d) + 'は、もうお休みになっています'); return; }
-    offSave(d, true); toast(jd(d) + 'をお休みにしました');
+    if (offSave(d, true)) toast(jd(d) + 'をお休みにしました');
   });
 }
 /* ---------- おうちの人の画面のタブ（きょう・算数・国語・英語・設定） ----------
@@ -1707,6 +1769,7 @@ function mvPanelH(ty) {
 <div class="row"><button class="btn" type="button" data-act="mvon" data-ty="${ty}">おわる</button></div></div>`;
 }
 function mvApply(ty, moves, msg) { // moves: [[item, 新しい日]]
+  if (mirBlock()) return;
   moves = moves.filter(([i, d]) => d && d !== i.learnOn);
   if (!moves.length) { toast('日にちは変わりませんでした'); return; }
   const to = new Map(moves.map(([i, d]) => [i.id, d])), cnt = {};
@@ -4714,7 +4777,7 @@ document.addEventListener('click', async e => {
     const d = {...day(today())}; d.ahead = nx; put('days', d); MS.math = null; render(); toTop('#quota');
   } else if (act === 'mmore') { const d = {...day(today())}; d.extra = (d.extra || 0) + mathSet().n; put('days', d); MS.math = null; render(); }
   else if (act === 'mset') { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); mathDirty = true; }
-  else if (act === 'offset') { const d = b.dataset.d; if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isWE(d)) return; const on = !isOff(d); offSave(d, on); toast(jd(d) + (on ? 'をお休みにしました' : 'のお休みを取り消しました')); }
+  else if (act === 'offset') { const d = b.dataset.d; if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isWE(d)) return; const on = !isOff(d); if (offSave(d, on)) toast(jd(d) + (on ? 'をお休みにしました' : 'のお休みを取り消しました')); }
   else if (act === 'wuset') { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); wuDirty = true; }
   else if (act === 'clear') { const R = RQ[b.dataset.q]; if (R && R.pad) R.pad.clear(); }
   else if (act === 'ksub') {
@@ -4810,10 +4873,12 @@ $('#addnow').addEventListener('click', () => addLines(true));
 $('#addcand').addEventListener('click', () => addLines(false));
 $('#addlearn').addEventListener('click', () => addLines('learn'));
 $('#saveprints').addEventListener('click', () => {
+  if (mirBlock()) return;
   const l = $('#setprints').value.split(/\n/).map(x => x.trim()).filter(Boolean);
   put('settings', {...setting(), id:'main', prints: l.length ? l : DEF_PRINTS}); toast('保存しました'); render();
 });
 $('#savemath').addEventListener('click', () => {
+  if (mirBlock()) return;
   const kinds = [...document.querySelectorAll('#setmath [data-k]')].filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.k);
   put('settings', {...setting(), id:'main', math:{kinds, n: +$('#setmathn').value || 5, known: MKEYS.slice()}}); mathDirty = false; MS.math = null; mathKey = ''; toast(kinds.length ? '保存しました' : '算数をお休みにしました'); render();
 });
@@ -4898,7 +4963,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-32" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版32（覚える漢字・英単語の出題日を、おうちの人の画面で変えられるようにした）</p>
+<p class="hint" id="ver" data-ver="20261221-33" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版33（おためし（おうちの人）が、上の子と同じ問題・予定・設定になるようにした）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
