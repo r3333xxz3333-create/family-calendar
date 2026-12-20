@@ -156,6 +156,10 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .it .m{color:var(--sub);font-size:14px;flex:1}
 .dots{display:inline-flex;gap:4px}.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ok)}.dots i.on{background:var(--ok)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.ktabs{display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:14px 0 0;border-bottom:3px solid var(--line)}
+.ktab{flex:1 1 0;min-height:56px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:700 20px "Zen Maru Gothic",sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.ktab small{font-size:13px;font-weight:400;color:var(--sub)}
+.ktab[aria-selected=true]{border-color:var(--red);background:var(--red);color:#fff}.ktab[aria-selected=true] small{color:#fff}
 .chip{min-height:44px;padding:6px 14px;border-radius:99px;border:2px solid var(--line);background:var(--bg);font:600 20px "Klee One",serif;cursor:pointer}
 .chip[aria-pressed=true]{border-color:var(--red);color:var(--red)}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -225,18 +229,29 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <div class="sum" id="sum"></div>
   <div id="stampmsg"></div>
   <div id="quota"></div>
-  <section id="lnsec" hidden><h2>きょう覚える字 <small id="lnsub"></small></h2><div id="learn"></div></section>
-  <section id="wtsec" hidden><h2>週末テスト <small>漢字と英単語</small></h2><div id="rev-t"></div></section>
-  <h2>国語 <small>漢字の出し直し</small></h2>
-  <div id="rev-k"></div>
-  <h2>英語 <small>英単語の出し直しと発音れんしゅう</small></h2>
-  <div id="rev-e"></div>
-  <div id="pron"></div>
-  <div id="pvtab"></div>
+  <div class="ktabs" role="tablist" aria-label="教科">
+   <button type="button" role="tab" class="ktab" data-act="ktab" data-tab="k" id="kt-k">国語<small></small></button>
+   <button type="button" role="tab" class="ktab" data-act="ktab" data-tab="e" id="kt-e">英語<small></small></button>
+   <button type="button" role="tab" class="ktab" data-act="ktab" data-tab="m" id="kt-m">算数<small></small></button>
+  </div>
+  <section id="lnsec" hidden><h2><span id="lnttl">きょう覚える字</span> <small id="lnsub"></small></h2><div id="learn"></div></section>
+  <section id="wtsec" hidden><h2>週末テスト <small id="wtttl"></small></h2><div id="rev-t"></div></section>
+  <div data-tab="k">
+   <h2>国語 <small>漢字の出し直し</small></h2>
+   <div id="rev-k"></div>
+  </div>
+  <div data-tab="e">
+   <h2>英語 <small>英単語の出し直しと発音れんしゅう</small></h2>
+   <div id="rev-e"></div>
+   <div id="pron"></div>
+   <div id="pvtab"></div>
+  </div>
   <section id="prsec" hidden><h2>れんしゅう <small>何回でも書けます</small></h2><div id="prac"></div></section>
-  <h2>算数 <small>出し直しと、きょうの問題</small></h2>
-  <div id="rev-m"></div>
-  <div id="math"></div>
+  <div data-tab="m">
+   <h2>算数 <small>出し直しと、きょうの問題</small></h2>
+   <div id="rev-m"></div>
+   <div id="math"></div>
+  </div>
   <h2>プリント <small id="prsub">やったら押そう</small></h2>
   <div id="prints"></div>
   <label for="memo">きょうやったこと（メモ）</label>
@@ -781,7 +796,8 @@ const wtDone = mon => answers().filter(a => a.mode === 'wk' && a.wk === mon);
 const wtLeft = () => { const m = wtMon(); if (!m) return []; const d = new Set(wtDone(m).map(a => a.item)); return wtItems(m).filter(i => !d.has(i.id)); };
 function renderQuota() {
   const t = today(), box = $('#quota'), wm = wtMon();
-  $('#wtsec').hidden = !wm;
+  $('#wtsec').hidden = !wm || TAB === 'm' || !wtItems(wm).some(i => i.type === TAB);
+  $('#wtttl').textContent = TAB === 'e' ? '英単語（書き・発音）' : '漢字';
   if (wm) {
     const all = wtItems(wm).length, left = wtLeft().length;
     const L = wtItems(wm), cs = wtCarry(wm), lk = L.filter(i => i.type === 'k').length, cn = L.filter(i => cs.has(i.id)).length;
@@ -834,7 +850,9 @@ function seeH(it) {
   return `<div class="row" style="justify-content:center;gap:12px">${chars.map(ch => soData(ch) ? soSvg(ch, 150) : `<span class="ans">${esc(ch)}</span>`).join('')}</div><p class="ans" style="text-align:center;margin:6px 0">${esc(it.a)}<br><small style="font-size:22px">${esc(it.r)}</small></p>${it.s && it.s.includes(it.a) ? `<p class="hint">例文</p><p class="q">${sentence(it, 'a')}</p>` : ''}<p class="hint">赤い数字が書き順です。指でなぞってみてから、書いてみよう。</p>`;
 }
 function renderLearn(force) {
-  const t = today(), box = $('#learn'), qd = isWE(t) ? null : activeQ() || aheadLim(), list = qd ? learnLeft(qd) : [], all = qd ? learnFor(qd) : [];
+  const t = today(), box = $('#learn'), qd = isWE(t) || TAB === 'm' ? null : activeQ() || aheadLim(), list = qd ? learnLeft(qd).filter(i => i.type === TAB) : [], all = qd ? learnFor(qd).filter(i => i.type === TAB) : [];
+  $('#lnttl').textContent = TAB === 'e' ? 'きょう覚える英単語' : 'きょう覚える漢字';
+  if (LQ.cur && S.items[LQ.cur.id] && S.items[LQ.cur.id].type !== TAB) LQ.cur = null;
   const show = !!qd && (all.length > 0 || !!LQ.cur);
   $('#lnsec').hidden = !show; if (!show) { LQ.cur = null; LQ.key = ''; return; }
   $('#lnsub').textContent = qd !== t ? jd(qd) + 'の分（先取り）' : 'まず見て、それから書こう';
@@ -843,7 +861,7 @@ function renderLearn(force) {
   const key = cur ? cur.id + ':' + cur.step + ':' + (cur.ans || '') : 'none:' + qd + ':' + all.length;
   if (!force && key === LQ.key) return;
   LQ.key = key; if (R.pad && R.pad.ro) R.pad.ro.disconnect(); R.pad = null;
-  if (!cur) { box.innerHTML = `<div class="card done">${qd !== t ? esc(jd(qd)) + 'の' : 'きょうの'}覚える字は おわり<br><span class="hint">下の「れんしゅう」で、何回でも書けます</span></div>`; return; }
+  if (!cur) { box.innerHTML = `<div class="card done">${qd !== t ? esc(jd(qd)) + 'の' : 'きょうの'}覚える${TAB === 'e' ? '英単語' : '漢字'}は おわり<br><span class="hint">下の「れんしゅう」で、何回でも書けます</span></div>`; return; }
   const it = S.items[cur.id], n = tries(it.id).length, left = list.filter(i => i.id !== it.id).length;
   const head = `<div class="row"><span class="tag">覚える${it.type === 'e' ? '英単語' : '漢字'}</span><span class="hint" style="margin:0">あと ${left} こ</span></div>`;
   if (cur.step === 'see') { box.innerHTML = `<div class="card">${head}${seeH(it)}<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="lwrite">書いてみる（${n + 1}回目）</button></div></div>`; return; }
@@ -858,7 +876,8 @@ function renderLearn(force) {
   paintMinis(box);
 }
 function renderPrac(force) {
-  const t = today(), box = $('#prac'), list = isWE(t) ? [] : pracItems();
+  const t = today(), box = $('#prac'), list = isWE(t) || TAB === 'm' ? [] : pracItems().filter(i => i.type === TAB);
+  if (PQ.id && S.items[PQ.id] && S.items[PQ.id].type !== TAB) PQ.id = '';
   $('#prsec').hidden = !list.length; if (!list.length) { PQ.id = ''; return; }
   const it = PQ.id && S.items[PQ.id], R = RQ.p;
   const key = it ? it.id + ':' + PQ.step + ':' + PQ.n : 'list:' + list.map(i => i.id).join();
@@ -878,7 +897,27 @@ function renderPrac(force) {
 
 /* ---------- きょう（子ども） ---------- */
 const RQ = {k:{cur:null, key:'', pad:null}, e:{cur:null, key:'', pad:null}, m:{cur:null, key:'', pad:null}, t:{cur:null, key:'', pad:null}, l:{cur:null, key:'', pad:null}, p:{cur:null, key:'', pad:null}};
-const dueOf = q => q === 't' ? wtLeft() : dueList().filter(i => i.type === q);
+const dueOf = q => q === 't' ? wtLeft().filter(i => i.type === TAB) : dueList().filter(i => i.type === q);
+/* ---------- 教科のタブ（国語＝漢字、英語＝英単語・発音、算数）。覚える字・週末テスト・れんしゅうは、そのタブの教科の字だけを出す ---------- */
+let TAB = (() => { try { const v = localStorage.getItem('jishu-tab'); return ['k', 'e', 'm'].includes(v) ? v : 'k'; } catch (e) { return 'k'; } })();
+const TSTASH = {};
+function setTab(v) {
+  if (!['k', 'e', 'm'].includes(v) || v === TAB) return;
+  TSTASH[TAB] = {t: RQ.t.cur, l: LQ.cur, p: PQ.id ? {id: PQ.id, step: PQ.step, n: PQ.n, strokes: PQ.strokes} : null};
+  const z = TSTASH[v] || {};
+  RQ.t.cur = z.t || null; LQ.cur = z.l || null; if (z.p) Object.assign(PQ, z.p); else PQ.id = '';
+  RQ.t.key = ''; LQ.key = ''; PQ.key = '';
+  TAB = v; try { localStorage.setItem('jishu-tab', v); } catch (e) {}
+}
+function tabLeft(v) {
+  const t = today(), qd = isWE(t) ? null : activeQ() || aheadLim();
+  if (v === 'm') { const act = activeQ(); return dueList().filter(i => i.type === 'm').length + (act ? Math.max(0, mathBase() - dailyDone(act).length) : 0); }
+  return dueList().filter(i => i.type === v).length + (qd ? learnLeft(qd).filter(i => i.type === v).length : 0) + wtLeft().filter(i => i.type === v).length;
+}
+function renderTabs() {
+  ['k', 'e', 'm'].forEach(v => { const b = $('#kt-' + v); if (!b) return; b.setAttribute('aria-selected', v === TAB); const n = tabLeft(v); b.querySelector('small').textContent = n ? 'あと ' + n : 'おわり'; });
+  document.querySelectorAll('#v-kyou [data-tab]').forEach(x => { if (x.classList.contains('ktab')) return; x.hidden = x.dataset.tab !== TAB; });
+}
 function pickNext(q) { const l = dueOf(q); RQ[q].cur = l.length ? {id:l[0].id, step:'q'} : null; }
 function resetRev() { for (const q in RQ) { RQ[q].cur = null; RQ[q].key = ''; } }
 function renderSum() {
@@ -898,10 +937,10 @@ function renderPrints() {
 function renderReview(force) { ['t', 'k', 'e', 'm'].forEach(q => renderRev(q, force)); }
 function renderRev(q, force) {
   const R = RQ[q], box = $('#rev-' + q);
-  if (!R.cur || !S.items[R.cur.id] || (R.cur.step === 'q' && !dueOf(q).some(i => i.id === R.cur.id))) pickNext(q);
+  if (!R.cur || !S.items[R.cur.id] || (q === 't' && S.items[R.cur.id].type !== TAB) || (R.cur.step === 'q' && !dueOf(q).some(i => i.id === R.cur.id))) pickNext(q);
   const cur = R.cur;
   const tmN = q === 't' ? 0 : items().filter(i => i.type === q && i.status === 'active' && i.due === addDays(today(), 1)).length;
-  const key = cur ? cur.id + ':' + cur.step + ':' + (cur.ans || '') + (cur.pr ? ':p' : '') : 'none:' + tmN;
+  const key = cur ? cur.id + ':' + cur.step + ':' + (cur.ans || '') + (cur.pr ? ':p' : '') + ':' + (cur.self || '') + (cur.fixed ? ':f' : '') : 'none:' + tmN;
   if (!force && key === R.key) return;
   R.key = key;
   if (R.pad && R.pad.ro) R.pad.ro.disconnect();
@@ -909,7 +948,7 @@ function renderRev(q, force) {
   if (q === 'm' && MS.rev && MS.rev.pad && MS.rev.pad.ro) MS.rev.pad.ro.disconnect();
   if (!cur) {
     if (q === 'm') { box.innerHTML = ''; return; }
-    if (q === 't') { const wm = wtMon(), dn = wm ? wtDone(wm) : []; box.innerHTML = `<div class="card done">${dn.length ? '週末テストは おわり！おつかれさま<br><span class="hint">○か×かは、おうちの人が見て決めます</span>' : '今週の週末テストはありません'}</div>`; return; }
+    if (q === 't') { const wm = wtMon(), nm = TAB === 'e' ? '英単語' : '漢字', dn = wm ? wtDone(wm).filter(a => a.type === TAB) : []; box.innerHTML = `<div class="card done">${dn.length ? `週末テストの${nm}は おわり！おつかれさま<br><span class="hint">○か×かは、おうちの人が見て決めます</span>` : `今週の週末テストに${nm}はありません`}</div>`; return; }
     box.innerHTML = `<div class="card done">きょうの${q === 'k' ? '漢字' : '英単語'}の出し直しは おわり<br><span class="hint">あしたは ${tmN} こ</span></div>`;
     return;
   }
@@ -946,7 +985,18 @@ function renderRev(q, force) {
         box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：${mine(1)}</p><div class="card" style="background:var(--bg);border:3px solid var(--red);margin:10px 0"><b style="font-size:19px">つぎは発音のテスト</b><p class="hint" style="margin:4px 0 0">${cur.pr ? 'できたね！もう一度言ってもいいよ。' : '「言ってみる」を押して、この英語を声に出して言おう。'}</p>${pronPracH(it.id, cur.ans)}${cur.pr && say ? `<div class="row">${say}<span class="hint">お手本を聞いてみよう</span></div>` : ''}</div><p class="note">書きと発音の○か×かは、おうちの人が見て決めます。</p><div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="next" data-q="t"${cur.pr ? '' : ' disabled'}>${cur.pr ? 'つぎへ' : '発音をしてから つぎへ'}</button></div></div>`;
         paintMinis(box); return;
       }
-      box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：${mine(1)}</p><div class="row">${say}<span class="hint">発音を聞いて、まねして言おう</span></div>${pronPracH(it.id)}${pronBtnH(it.id)}<p class="note">○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
+      /* 英単語の出し直し：書いたら答えとくらべる。合っていた→つづりを見ながら発音のれんしゅう。まちがえた→正しいつづりを見て書き直してから発音のれんしゅう。○×はこれまでどおりおうちの人が決める */
+      const ansTop = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：${mine(1)}</p>`;
+      const prBox = msg => `<div class="card" style="background:var(--bg);border:3px solid var(--red);margin:10px 0"><b style="font-size:19px">つぎは発音のれんしゅう</b><p class="hint" style="margin:4px 0 0">${msg}</p><div class="row">${say}<span class="hint">お手本を聞いて、まねして言おう</span></div>${pronPracH(it.id)}${pronBtnH(it.id)}</div>`;
+      if (!cur.self) {
+        box.innerHTML = `${ansTop}<p class="q sm" style="margin:12px 0 4px"><b>自分の字と答えをくらべてみよう。合っていた？</b></p><div class="row"><button class="btn main big" data-act="eself" data-v="ok">合っていた</button><button class="btn big" data-act="eself" data-v="ng">まちがえた</button></div><p class="note">○か×かは、おうちの人が見て決めます。</p></div>`;
+      } else if (cur.self === 'ng' && !cur.fixed) {
+        box.innerHTML = `${ansTop}<p class="q sm" style="margin:12px 0 4px"><b>正しいつづりを見ながら、もう一度書こう</b></p><div class="pad" id="padbox-${q}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="clear" data-q="${q}">ぜんぶ消す</button><button class="btn main big" data-act="efix" id="ksub-${q}" disabled>書けた</button></div></div>`;
+        R.pad = makePad($('#padbox-' + q), 1, onCh, esc(it.a) + '（' + esc(it.r) + '）を見ながら', 'e');
+        return;
+      } else {
+        box.innerHTML = `${ansTop}${prBox(cur.self === 'ok' ? '合っていたね！つづりを見ながら「言ってみる」を押して、声に出して言おう。' : '書き直せたね！つづりを見ながら「言ってみる」を押して、声に出して言おう。')}<p class="note">○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
+      }
       paintMinis(box);
     }
   }
@@ -1227,7 +1277,7 @@ function renderOya() {
     const it = S.items[a.item]; if (!it) return '';
     if (it.type === 'm') return `<div class="g1"><div class="row"><span class="tag">算数・${esc(mkName(it))}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'daily' ? 'ノルマの算数' : a.mode === 'extra' ? 'おまけの算数' : esc(STAGE[Math.min(a.st, 2)])}</span>${hintTagH(a)}</div><p class="q">${a.p ? probH(a.p) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, a.pk || 'w')}</span><p class="note">答えの例：${a.p ? ansH(a.p) : ''}</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
     const ke = it.type === 'e';
-    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' + (wtCarry(a.wk).has(it.id) ? '・繰り越し' : '') : a.mode === 'learn' ? '覚える字・' + a.try + '回目' : esc(STAGE[Math.min(a.st, 2)])}</span>${ke && a.mode === 'wk' ? `<span class="tag">発音テスト：${esc(pvAnsTxt(a.pv))}</span>` : ke ? (pronOf(a.d, it.id) ? `<span class="tag">発音チェック ○${pvOf(a.d, it.id) && pvTxt(pvOf(a.d, it.id)) ? '・' + esc(pvTxt(pvOf(a.d, it.id))) : ''}</span>` : '<span class="tag g">発音チェック まだ</span>') : ''}</div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : [...it.a].length, ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}${ke && a.mode === 'wk' ? `<p class="hint">書きと発音の両方ができていたら○。どちらかがまちがいなら、つぎの週のテストに繰り越します。</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 書きも発音もできた</button><button class="btn red" data-act="g" data-ok="0" data-why="w" data-id="${esc(a.id)}">× 書きがちがう</button><button class="btn red" data-act="g" data-ok="0" data-why="p" data-id="${esc(a.id)}">× 発音がちがう</button></div>` : `<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div>`}</div>`;
+    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' + (wtCarry(a.wk).has(it.id) ? '・繰り越し' : '') : a.mode === 'learn' ? '覚える字・' + a.try + '回目' : esc(STAGE[Math.min(a.st, 2)])}</span>${ke && a.mode === 'wk' ? `<span class="tag">発音テスト：${esc(pvAnsTxt(a.pv))}</span>` : ke ? (pronOf(a.d, it.id) ? `<span class="tag">発音チェック ○${pvOf(a.d, it.id) && pvTxt(pvOf(a.d, it.id)) ? '・' + esc(pvTxt(pvOf(a.d, it.id))) : ''}</span>` : '<span class="tag g">発音チェック まだ</span>') : ''}${a.self ? `<span class="tag g">自分では ${a.self === 'ok' ? '合っていた' : 'まちがえた'}</span>` : ''}</div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : [...it.a].length, ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}${ke && a.mode === 'wk' ? `<p class="hint">書きと発音の両方ができていたら○。どちらかがまちがいなら、つぎの週のテストに繰り越します。</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 書きも発音もできた</button><button class="btn red" data-act="g" data-ok="0" data-why="w" data-id="${esc(a.id)}">× 書きがちがう</button><button class="btn red" data-act="g" data-ok="0" data-why="p" data-id="${esc(a.id)}">× 発音がちがう</button></div>` : `<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div>`}</div>`;
   }).join('') : '<p class="hint">採点を待っているものはありません。</p>';
   paintMinis($('#grade'));
   W.forEach(a => { const it = S.items[a.item]; if (it && it.type === 'k') soFetch(it.a); });
@@ -1800,7 +1850,7 @@ function render() {
   $('#v-kyou').hidden = v !== 'kyou'; $('#v-oya').hidden = v !== 'oya';
   $('#n-kyou').setAttribute('aria-current', v === 'kyou' ? 'page' : 'false');
   $('#n-oya').setAttribute('aria-current', v === 'oya' ? 'page' : 'false');
-  if (v === 'kyou') { renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); }
+  if (v === 'kyou') { renderTabs(); renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); }
   else renderOya();
 }
 
@@ -1816,6 +1866,7 @@ document.addEventListener('click', async e => {
   else if (act === 'mk') mathKey_(b.dataset.c, b.dataset.k);
   else if (act === 'mhint') { const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return; s.hint = Math.min(2, (s.hint || 0) + 1); const el = document.getElementById('hb-' + c); if (el) el.outerHTML = hintAreaH(c); }
   else if (act === 'pronrec' || act === 'pronagain') pronRec(b.dataset.id, b.dataset.ans || '');
+  else if (act === 'ktab') { setTab(b.dataset.tab); render(); }
   else if (act === 'pvh') { const id = b.dataset.id; if (PVH.has(id)) PVH.delete(id); else PVH.add(id); renderPvTab(); }
   else if (act === 'prstop') { if (PREC.phase === 'rec' && PREC.stop) PREC.stop(); }
   else if (act === 'prcancel') { if (PREC.phase === 'ready') { PREC.phase = 'cancel'; provClose(); } }
@@ -1870,6 +1921,14 @@ document.addEventListener('click', async e => {
     const a = newAnswer(it, {sv:3, strokes: R.pad.boxes.map(bx => bx.map(s => s.slice())), ...(q === 't' ? {mode:'wk', wk:wm} : {})});
     if (q !== 't') put('items', {...it, status:'wait'});
     R.cur = {id:it.id, step:'a', ans:a.id}; render(); toTop('#rev-' + b.dataset.q);
+  } else if (act === 'eself') {
+    const R = RQ.e, c = R.cur; if (!c || c.step !== 'a') return;
+    const v = b.dataset.v === 'ok' ? 'ok' : 'ng', a = c.ans && S.answers[c.ans];
+    if (a) put('answers', {...a, self: v});
+    c.self = v; render(); toTop('#rev-e');
+  } else if (act === 'efix') {
+    const R = RQ.e, c = R.cur; if (!c || !R.pad || !R.pad.full()) return;
+    c.fixed = true; render(); toTop('#rev-e');
   } else if (act === 'say') {
     const c = RQ[b.dataset.q || 'e'].cur, it = S.items[c && c.id]; if (!it) return;
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(it.a); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.speak(u); } catch (x) { toast('この端末では発音を出せません'); }
@@ -2021,7 +2080,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-5" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版5（発音の点数表・発音れんしゅうは英単語を書いてから）</p>
+<p class="hint" id="ver" data-ver="20261220-6" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版6（国語・英語・算数のタブ、英単語を書いたら発音れんしゅう）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
