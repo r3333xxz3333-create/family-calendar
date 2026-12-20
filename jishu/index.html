@@ -666,6 +666,8 @@ async function importTsuika() {
       // 出し直し（now）に start があるときは、その日から出す（きょうより前ならきょうから）。start がなければ今までどおりあしたから
       const nowDue = how === 'now' && okS ? (b.start > t ? b.start : t) : addDays(t, 1);
       const ansOn = (id, d) => answers().some(a => a.item === id && a.d === d);
+      // wt：この週（その日をふくむ週）の週末テストにも入れる。×の字は、ほかの字と同じく次の週へくり越し
+      const wtW = /^\d{4}-\d{2}-\d{2}$/.test(String(b.wt || '')) ? monOf(b.wt) : '';
       // 同じことばがもうあるときは、新しいまとまりで上書きする（本人の希望 12/20「重複するものは上書きで」）。id と答えの記録はそのまま、意味・読み・例文と出し方を新しくする。
       // 同じことばが2つ以上あるときは、答えの記録がいちばん多いものを上書きし、ほかは消す（答えの記録があるものは消さずに「覚えた」にする）。二重にしない。
       const nAns = id => answers().filter(a => a.item === id).length;
@@ -692,7 +694,7 @@ async function importTsuika() {
             if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:nowDue}; S.items[n.id] = n; writes.push(rput('items', n)); changed++; }
             continue;
           }
-          const n = {...same, a:x.a, r:x.r, s:x.s, src};
+          const n = {...same, a:x.a, r:x.r, s:x.s, src, ...(wtW ? {wt:wtW} : {})};
           if (how === 'learn') Object.assign(n, {status:'learn', learnOn:learnDay(x.type), stage:0, due:''});
           else if (how === 'now' && !['active', 'wait'].includes(same.status)) Object.assign(n, {status:'active', stage:0, due:nowDue});
           // もう出し直しに入っていて、まだ一度も○になっていない字は、start の日まで前に出す（その日にもう答えた字は動かさない）
@@ -710,6 +712,7 @@ async function importTsuika() {
         else if (how === 'learn') o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status:'learn', learnOn:learnDay(x.type), stage:0, due:'', added:t};
         else o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status: how === 'now' ? 'active' : 'cand', stage:0, due: how === 'now' ? nowDue : '', added:t};
         o.by = 'claude';
+        if (wtW && x.type !== 'm') o.wt = wtW;
         S.items[id] = o; writes.push(rput('items', o)); added++;
         if (x.type === 'k') kanji.push(x.a);
       }
@@ -964,7 +967,7 @@ function wtInfo(mon) {
   else {
     const fri = addDays(mon, 4), pm = addDays(mon, -7), okd = new Set();
     ids = new Set();
-    items().forEach(i => { const L = lday(i); if (isKE(i) && i.status !== 'cand' && L && L >= mon && L <= fri) ids.add(i.id); });
+    items().forEach(i => { const L = lday(i); if (isKE(i) && i.status !== 'cand' && ((L && L >= mon && L <= fri) || i.wt === mon)) ids.add(i.id); }); // wt：その週の週末テストにも入れる字（tsuika の "wt"）
     wtDone(pm).forEach(a => { if (resultOf(a) === 'ok') okd.add(a.item); });
     wtInfo(pm).list.forEach(i => { if (!okd.has(i.id) && !ids.has(i.id)) { ids.add(i.id); carry.add(i.id); } });
   }
@@ -4808,7 +4811,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-28" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版28（テストの6問を12/21から出し直し）</p>
+<p class="hint" id="ver" data-ver="20261221-29" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版29（テストの6問を今週の週末テストにも）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
