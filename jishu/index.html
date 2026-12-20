@@ -167,6 +167,9 @@ th{font-size:13px;color:var(--sub);font-weight:500}
 .stamp{display:inline-flex;align-items:center;gap:8px;color:var(--red);font-weight:700}
 .stamp i{width:34px;height:34px;border-radius:50%;border:3px solid var(--red);display:grid;place-items:center;font-style:normal;font-family:"Klee One",serif}
 .note{background:var(--card);border-left:6px solid var(--hl);padding:10px 14px;border-radius:8px;font-size:14px}
+.hintbox{margin:6px 0 10px}.hintbox p{margin:6px 0;background:var(--card);border-left:6px solid var(--hl);padding:8px 12px;border-radius:8px;font-size:16px;font-weight:700}.hintbox p.hl2{font-weight:400}
+.hbtn{min-height:44px;padding:6px 16px}
+.chk.pron small{font-weight:400;font-size:14px;color:var(--sub)}.pronbox .chips{margin-top:6px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 #toast.on{opacity:1}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
@@ -201,8 +204,9 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <section id="wtsec" hidden><h2>週末テスト <small>漢字と英単語</small></h2><div id="rev-t"></div></section>
   <h2>国語 <small>漢字の出し直し</small></h2>
   <div id="rev-k"></div>
-  <h2>英語 <small>英単語の出し直し</small></h2>
+  <h2>英語 <small>英単語の出し直しと発音れんしゅう</small></h2>
   <div id="rev-e"></div>
+  <div id="pron"></div>
   <section id="prsec" hidden><h2>れんしゅう <small>何回でも書けます</small></h2><div id="prac"></div></section>
   <h2>算数 <small>出し直しと、きょうの問題</small></h2>
   <div id="rev-m"></div>
@@ -227,7 +231,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
    <div id="today"></div>
    <h2>週末テスト <small id="wtsub"></small></h2>
    <div id="wtest"></div>
-   <h2>今週 <small>「先」は前の日に先にやった分</small></h2>
+   <h2>今週 <small>「先」は前の日に先にやった分。発音は英単語の発音チェック</small></h2>
    <div id="week"></div>
    <h2>算数の記録 <small>この1週間</small></h2>
    <div id="mathlog"></div>
@@ -415,7 +419,7 @@ function tsuikaItems(raw, type) {
     let o = null;
     if (t === 'k') { const a = tStr(x.a, 20), r = tStr(x.r, 40); if (a && r) { let s = tStr(x.s, 80); if (s && !s.includes(a)) s = ''; o = {type:'k', a, r, s}; } }
     else if (t === 'e') { const a = tStr(x.a, 60), r = tStr(x.r, 60); if (a && r && /^[A-Za-z][A-Za-z '\-.?!,]*$/.test(a)) o = {type:'e', a, r, s:''}; }
-    else if (t === 'm') { const q = tStr(x.q, 400), ex = tStr(x.ex, 400); if (q && ex) o = {type:'m', q, ex}; }
+    else if (t === 'm') { const q = tStr(x.q, 400), ex = tStr(x.ex, 400), h1 = tStr(x.h1, 200), h2 = tStr(x.h2, 200); if (q && ex) o = {type:'m', q, ex, ...(h1 ? {h1} : {}), ...(h2 ? {h2} : {})}; }
     if (!o) return;
     const key = o.type + '|' + norm(o.type === 'm' ? o.q : o.a);
     if (seen.has(key)) return; seen.add(key);
@@ -454,7 +458,7 @@ async function importTsuika() {
           continue;
         }
         let o;
-        if (x.type === 'm') o = {id, type:'m', kind:'custom', a:x.q, r:'答えの例：' + x.ex, q:x.q, ex:x.ex, s:'', src, status: how === 'cand' ? 'cand' : 'active', stage:0, due: how === 'cand' ? '' : addDays(t, 1), added:t};
+        if (x.type === 'm') o = {id, type:'m', kind:'custom', a:x.q, r:'答えの例：' + x.ex, q:x.q, ex:x.ex, ...(x.h1 ? {h1:x.h1} : {}), ...(x.h2 ? {h2:x.h2} : {}), s:'', src, status: how === 'cand' ? 'cand' : 'active', stage:0, due: how === 'cand' ? '' : addDays(t, 1), added:t};
         else if (how === 'learn') o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status:'learn', learnOn:learnDay(li++), stage:0, due:'', added:t};
         else o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status: how === 'now' ? 'active' : 'cand', stage:0, due: how === 'now' ? addDays(t, 1) : '', added:t};
         o.by = 'claude';
@@ -740,7 +744,7 @@ function padFor(q, it, onCh) { return it.type === 'e' ? makePad($('#padbox-' + q
 function answerH(it, a) {
   if (it.type === 'e') {
     const say = 'speechSynthesis' in window ? `<button class="btn" data-act="sayit" data-id="${esc(it.id)}">発音を聞く</button>` : '';
-    return `<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：<span data-sv="${a.sv || 3}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(1, 'e')}</span></p><div class="row">${say}</div>`;
+    return `<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：<span data-sv="${a.sv || 3}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(1, 'e')}</span></p><div class="row">${say}</div>${pronPracH(it.id)}${pronBtnH(it.id)}`;
   }
   return `<p class="hint" style="margin-top:12px">答え</p><p class="ans">${esc(it.a)}</p><p class="q">${sentence(it, 'a')}</p>${soCompareH(it.a, a)}`;
 }
@@ -860,7 +864,7 @@ function renderRev(q, force) {
       box.innerHTML = `<div class="card">${head}<p class="q">${esc(it.r)}</p><p class="hint">英語で書こう。わくを押すと、大きなわくで書けます。書いたら答えが見られます。</p><div class="pad" id="padbox-${q}"></div>${btns}</div>`;
       R.pad = makePad($('#padbox-' + q), 1, onCh, esc(it.r) + ' を英語で', 'e');
     } else {
-      box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：${mine(1)}</p><div class="row">${say}<span class="hint">発音を聞いて、まねして言おう</span></div><p class="note">○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
+      box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：${mine(1)}</p><div class="row">${say}<span class="hint">発音を聞いて、まねして言おう</span></div>${pronPracH(it.id)}${pronBtnH(it.id)}<p class="note">○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
       paintMinis(box);
     }
   }
@@ -869,6 +873,112 @@ function newAnswer(it, extra) {
   const t = today();
   const a = {id:'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), item:it.id, type:it.type, d:t, t:new Date().toISOString(), st:it.stage || 0, grade:'', ...extra};
   put('answers', a); return a;
+}
+
+/* ---------- 英単語の発音チェック（別のアプリで練習したら押す）。その日の days の pron に記録 ---------- */
+const pronOf = (d, id) => !!(day(d).pron || {})[id];
+function togglePron(id) { const d = {...day(today())}; d.pron = {...(d.pron || {})}; if (d.pron[id]) delete d.pron[id]; else d.pron[id] = new Date().toISOString(); put('days', d); }
+const pronBtnH = id => `<button type="button" class="chk pron" data-act="pron" data-id="${esc(id)}" aria-pressed="${pronOf(today(), id)}"><i></i><span>発音チェックした<br><small>別のアプリで発音の練習をしたら押そう</small></span></button>`;
+function enWordsOn(d) {
+  const ids = new Set(answers().filter(a => a.type === 'e' && a.d === d).map(a => a.item));
+  Object.keys(day(d).pron || {}).forEach(id => ids.add(id));
+  return [...ids].filter(id => S.items[id] && S.items[id].type === 'e').map(id => S.items[id]).sort((x, y) => x.a < y.a ? -1 : 1);
+}
+function prWords(t) {
+  const ids = new Set(enWordsOn(t).map(i => i.id));
+  items().forEach(i => { if (i.type === 'e' && (i.status === 'active' || i.status === 'wait' || (i.status === 'learn' && i.learnOn && i.learnOn <= t))) ids.add(i.id); });
+  return [...ids].map(id => S.items[id]).filter(Boolean).sort((x, y) => x.a < y.a ? -1 : 1);
+}
+const pvOf = (d, id) => (day(d).pv || {})[id] || null;
+const pvTxt = v => !v ? '' : v.best != null ? `いちばん ${v.best}点` : v.ok ? '聞き取れた' : '';
+function renderPron() {
+  const t = today(), box = $('#pron'); if (!box) return;
+  const ws = prWords(t), done = ws.filter(i => pronOf(t, i.id)).length;
+  const say = 'speechSynthesis' in window;
+  box.innerHTML = ws.length ? `<div class="card pronbox"><b>英単語の発音れんしゅう　チェック ${done} / ${ws.length}</b><p class="hint" style="margin:4px 0 0">「お手本」を聞いて「言ってみる」を押そう。別のアプリで練習した単語は、右の丸を押してチェックしよう。</p><div class="list">${ws.map(i => `<div class="it" style="flex-wrap:wrap"><span class="w en">${esc(i.a)}</span><span class="m">${esc(i.r)}</span>${say ? `<button class="btn" style="min-height:44px;padding:4px 12px" data-act="sayit" data-id="${esc(i.id)}">お手本</button>` : ''}${prRecBtnH(i.id)}<button class="chk pron" style="width:auto;min-height:44px;margin:0" data-act="pron" data-id="${esc(i.id)}" aria-pressed="${pronOf(t, i.id)}" aria-label="発音チェック ${esc(i.a)}"><i></i></button><span class="prres m" data-prid="${esc(i.id)}" style="flex-basis:100%">${PRES[i.id] || esc(pvTxt(pvOf(t, i.id)))}</span></div>`).join('')}</div></div>` : '';
+}
+
+/* ---------- 発音の採点：Apps Script に Azure のキーがあれば点数、なければブラウザの聞き取りで ○× ---------- */
+const PRES = {}, PREC = {id: '', stop: null};
+let prMode = '';  // 'azure' か 'sr'
+async function prModeGet() {
+  if (prMode) return prMode;
+  if (!API) return (prMode = 'sr');
+  try { const j = await remote.call({op: 'pronok'}); prMode = j.has ? 'azure' : 'sr'; } catch (e) { prMode = 'sr'; }
+  return prMode;
+}
+const prRecBtnH = id => `<button class="btn main" style="min-height:44px;padding:4px 14px" data-act="pronrec" data-id="${esc(id)}">${PREC.id === id ? '録音中…（押すと止める）' : '言ってみる'}</button>`;
+const pronPracH = id => `<div class="row" style="margin-top:8px">${prRecBtnH(id)}<span class="prres hint" data-prid="${esc(id)}">${PRES[id] || ''}</span></div>`;
+function prShow(id, html) { PRES[id] = html; document.querySelectorAll('.prres').forEach(x => { if (x.dataset.prid === id) x.innerHTML = html; }); }
+function prBtns(id) { document.querySelectorAll('[data-act="pronrec"]').forEach(x => { if (x.dataset.id === id) x.textContent = PREC.id === id ? '録音中…（押すと止める）' : '言ってみる'; }); }
+const prNorm = x => String(x).toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim();
+function savePron(id, sc, ok) {
+  const d = {...day(today())}, o = (d.pv || {})[id] || {n: 0};
+  d.pv = {...(d.pv || {}), [id]: {n: (o.n || 0) + 1, ...(sc != null || o.best != null ? {best: Math.max(sc == null ? -1 : sc, o.best == null ? -1 : o.best)} : {}), ok: !!(o.ok || ok), last: sc == null ? (ok ? 'ok' : 'ng') : sc}};
+  d.pron = {...(d.pron || {})}; if (!d.pron[id]) d.pron[id] = new Date().toISOString();
+  put('days', d);
+  document.querySelectorAll('[data-act="pron"]').forEach(x => { if (x.dataset.id === id) x.setAttribute('aria-pressed', 'true'); });
+}
+async function recWav(ms) {
+  const st = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}});
+  const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
+  const src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 1, 1), buf = [];
+  sp.onaudioprocess = e => buf.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(sp); sp.connect(ac.destination);
+  await new Promise(r => { PREC.stop = r; setTimeout(r, ms); });
+  PREC.stop = null; sp.disconnect(); src.disconnect(); st.getTracks().forEach(x => x.stop());
+  const rate = ac.sampleRate; try { ac.close(); } catch (e) {}
+  const all = new Float32Array(buf.reduce((n, b) => n + b.length, 0)); let o = 0; buf.forEach(b => { all.set(b, o); o += b.length; });
+  const step = rate / 16000, n = Math.floor(all.length / step), pcm = new Int16Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * step), z = Math.min(all.length, Math.floor((i + 1) * step)); let m = 0; for (let j = a; j < z; j++) m += all[j]; const v = Math.max(-1, Math.min(1, m / Math.max(1, z - a))); pcm[i] = v < 0 ? v * 32768 : v * 32767; }
+  const hd = new DataView(new ArrayBuffer(44)), ws = (p, t) => [...t].forEach((c, i) => hd.setUint8(p + i, c.charCodeAt(0)));
+  ws(0, 'RIFF'); hd.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); hd.setUint32(16, 16, true); hd.setUint16(20, 1, true); hd.setUint16(22, 1, true);
+  hd.setUint32(24, 16000, true); hd.setUint32(28, 32000, true); hd.setUint16(32, 2, true); hd.setUint16(34, 16, true); ws(36, 'data'); hd.setUint32(40, n * 2, true);
+  const bytes = new Uint8Array(44 + n * 2); bytes.set(new Uint8Array(hd.buffer), 0); bytes.set(new Uint8Array(pcm.buffer), 44);
+  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function srOnce(word) {
+  return new Promise((res, rej) => {
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return rej(new Error('nosr'));
+    const r = new R(); r.lang = 'en-US'; r.maxAlternatives = 5; r.interimResults = false; r.continuous = false;
+    let got = null; r.onresult = e => { got = [...e.results[0]].map(x => x.transcript); };
+    r.onerror = e => rej(new Error(e.error || 'sr')); r.onend = () => res(got || []);
+    PREC.stop = () => { try { r.stop(); } catch (x) {} };
+    r.start();
+  });
+}
+async function pronRec(id) {
+  const it = S.items[id]; if (!it) return;
+  if (PREC.id) { if (PREC.stop) PREC.stop(); return; }
+  try { speechSynthesis.cancel(); } catch (e) {}
+  PREC.id = id; prBtns(id); prShow(id, '声に出して言ってみよう…');
+  try {
+    const mode = await prModeGet();
+    if (mode === 'azure') {
+      const wav = await recWav(Math.min(5000, 1600 + it.a.length * 180));
+      PREC.id = ''; prBtns(id); prShow(id, '採点中…');
+      const j = await remote.call({op: 'pron', word: it.a, wav});
+      if (j.nokey) { prMode = 'sr'; prShow(id, 'まだ点数を出す準備ができていません。もう一度押すと、聞き取りで○×を出します。'); return; }
+      if (!j.heard && !j.score) { prShow(id, '声が聞こえませんでした。スマホに近づいて、もう一度言ってみよう。'); return; }
+      const sc = Math.round(j.score || 0), msg = sc >= 80 ? 'とても上手！' : sc >= 60 ? 'おしい！お手本を聞いてもう一度' : 'お手本をよく聞いて、もう一度言ってみよう';
+      const wd = (j.words || []).length > 1 ? '<br>' + j.words.map(w => `${esc(w.w)} ${Math.round(w.s)}点`).join('　') : '';
+      savePron(id, sc, sc >= 60);
+      prShow(id, `<b style="font-size:20px">${sc}点</b>　${msg}${wd}`);
+    } else {
+      const alts = await srOnce(it.a); PREC.id = ''; prBtns(id);
+      if (!alts.length) { prShow(id, '声が聞こえませんでした。もう一度言ってみよう。'); return; }
+      const ok = alts.some(a => prNorm(a) === prNorm(it.a));
+      savePron(id, null, ok);
+      prShow(id, ok ? `<b style="color:var(--red)">○</b> 「${esc(alts[0])}」と聞こえたよ。合っている！` : `<b>△</b> 「${esc(alts[0])}」と聞こえたよ。お手本を聞いて、もう一度言ってみよう。`);
+    }
+  } catch (e) {
+    const m = String(e && e.message || e);
+    prShow(id, m === 'nosr' ? 'この端末では聞き取りができません。別のアプリで練習したら、丸を押してチェックしよう。'
+      : /not-allowed|NotAllowed|Permission|service-not-allowed/i.test(m) ? 'マイクが使えません。ブラウザの設定でマイクを「許可」にしてね。'
+      : /no-speech/.test(m) ? '声が聞こえませんでした。もう一度言ってみよう。'
+      : '採点できませんでした。通信を確かめて、もう一度押してね。');
+  } finally { PREC.id = ''; PREC.stop = null; prBtns(id); }
 }
 
 /* ---------- おうちの人 ---------- */
@@ -892,9 +1002,9 @@ function renderOya() {
   $('#gcount').textContent = W.length ? W.length + ' こ' : '';
   $('#grade').innerHTML = W.length ? W.map(a => {
     const it = S.items[a.item]; if (!it) return '';
-    if (it.type === 'm') return `<div class="g1"><div class="row"><span class="tag">算数・${esc(mkName(it))}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'daily' ? 'ノルマの算数' : a.mode === 'extra' ? 'おまけの算数' : esc(STAGE[Math.min(a.st, 2)])}</span></div><p class="q">${a.p ? probH(a.p) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, a.pk || 'w')}</span><p class="note">答えの例：${a.p ? ansH(a.p) : ''}</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
+    if (it.type === 'm') return `<div class="g1"><div class="row"><span class="tag">算数・${esc(mkName(it))}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'daily' ? 'ノルマの算数' : a.mode === 'extra' ? 'おまけの算数' : esc(STAGE[Math.min(a.st, 2)])}</span>${hintTagH(a)}</div><p class="q">${a.p ? probH(a.p) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, a.pk || 'w')}</span><p class="note">答えの例：${a.p ? ansH(a.p) : ''}</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
     const ke = it.type === 'e';
-    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' : a.mode === 'learn' ? '覚える字・' + a.try + '回目' : esc(STAGE[Math.min(a.st, 2)])}</span></div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : [...it.a].length, ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
+    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' : a.mode === 'learn' ? '覚える字・' + a.try + '回目' : esc(STAGE[Math.min(a.st, 2)])}</span>${ke ? (pronOf(a.d, it.id) ? `<span class="tag">発音チェック ○${pvOf(a.d, it.id) && pvTxt(pvOf(a.d, it.id)) ? '・' + esc(pvTxt(pvOf(a.d, it.id))) : ''}</span>` : '<span class="tag g">発音チェック まだ</span>') : ''}</div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : [...it.a].length, ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
   }).join('') : '<p class="hint">採点を待っているものはありません。</p>';
   paintMinis($('#grade'));
   W.forEach(a => { const it = S.items[a.item]; if (it && it.type === 'k') soFetch(it.a); });
@@ -903,8 +1013,9 @@ function renderOya() {
   const ta = answers().filter(a => a.d === t && !['daily', 'extra', 'wk', 'learn'].includes(a.mode));
   const mset = mathSet(), tm = answers().filter(a => a.d === t && (a.mode === 'daily' || a.mode === 'extra'));
   const aheadTxt = !isWE(t) && day(t).ahead && day(t).ahead > t ? `<p class="hint">${esc(jd(day(t).ahead))}の分まで先にやっています。</p>` : '';
+  const hiN = answers().filter(a => a.d === t && a.type === 'm' && a.hint).length, enW = enWordsOn(t);
   const okN = ta.filter(a => resultOf(a) === 'ok').length, ngN = ta.filter(a => resultOf(a) === 'ng').length, wN = ta.filter(a => !resultOf(a)).length;
-  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueList().length}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
+  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueList().length}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${hiN ? `<p>ヒントを見た算数：${hiN} 問（下の「算数の記録」に印があります）</p>` : ''}${enW.length ? `<p>英単語の発音チェック：${enW.filter(i => pronOf(t, i.id)).length} / ${enW.length} 語<br><span class="hint en">${enW.map(i => `<span style="margin-right:12px;white-space:nowrap">${pronOf(t, i.id) ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(i.a)}${pvOf(t, i.id) ? '（' + esc(pvTxt(pvOf(t, i.id))) + '）' : ''}</span>`).join('')}</span></p>` : ''}${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
 
   {
     const wm = monOf(t), sat = addDays(wm, 5), its = wtItems(wm), dn = wtDone(wm), byItem = {};
@@ -923,13 +1034,13 @@ function renderOya() {
     const pd = prDone(dd), early = p.some(q => typeof (dy.prints || {})[q] === 'string' && dy.prints[q] < dd) || mm.some(a => a.d < dd);
     const fut = dd > t;
     const quota = we ? (wt.length ? `テスト ${wt.length}こ` : '－') : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
-    rows += `<tr${fut ? ' style="opacity:.6"' : ''}><td>${esc(jd(dd))}</td><td>${fut && !early && !pd && !mm.length ? '－' : quota}</td><td>${as.length ? `○${o} ×${x}${w ? ' 待' + w : ''}` : '－'}</td><td>${dy.stamp ? '<span style="color:var(--red)">花</span>' : ''}</td></tr>`;
+    rows += `<tr${fut ? ' style="opacity:.6"' : ''}><td>${esc(jd(dd))}</td><td>${fut && !early && !pd && !mm.length ? '－' : quota}</td><td>${as.length ? `○${o} ×${x}${w ? ' 待' + w : ''}` : '－'}</td><td>${(() => { const ew = enWordsOn(dd); return ew.length ? ew.filter(i => pronOf(dd, i.id)).length + '/' + ew.length : '－'; })()}</td><td>${dy.stamp ? '<span style="color:var(--red)">花</span>' : ''}</td></tr>`;
   }
   const late = items().filter(i => i.status === 'active' && i.due && i.due < t);
-  $('#week').innerHTML = `<table><thead><tr><th>日</th><th>ノルマ（プリント・算数）</th><th>出し直し</th><th>確認</th></tr></thead><tbody>${rows}</tbody></table>` + (late.length ? `<p class="note">予定の日を過ぎた出し直しが ${late.length} こあります：${late.map(i => esc(i.a)).join('、')}</p>` : '');
+  $('#week').innerHTML = `<table><thead><tr><th>日</th><th>ノルマ（プリント・算数）</th><th>出し直し</th><th>発音</th><th>確認</th></tr></thead><tbody>${rows}</tbody></table>` + (late.length ? `<p class="note">予定の日を過ぎた出し直しが ${late.length} こあります：${late.map(i => esc(i.a)).join('、')}</p>` : '');
 
   const ml = answers().filter(a => a.type === 'm' && a.p && a.d >= addDays(t, -6)).sort((x, y) => x.t < y.t ? 1 : -1).slice(0, 40);
-  $('#mathlog').innerHTML = ml.length ? `<div class="list">${ml.map(a => { const r = resultOf(a); return `<div class="it"><span class="m" style="flex:none">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'daily' || a.mode === 'extra' ? 'g' : ''}">${a.mode === 'daily' ? (a.qd && a.qd !== a.d ? jd(a.qd) + 'の分' : 'ノルマ') : a.mode === 'extra' ? 'おまけ' : '出し直し'}</span><span class="mq">${probH(a.p)}</span><span>${a.res ? 'こたえ ' + resH(a.p, a.res) : '手書き'}</span><b style="color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : r === 'ng' ? '×' : '採点待ち'}</b>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}${a.strokes && a.res ? `<details><summary>メモを見る</summary><span class="big-mini" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || 'm')}</span></details>` : ''}</div>`; }).join('')}</div>` : '<p class="hint">まだありません。</p>';
+  $('#mathlog').innerHTML = ml.length ? `<div class="list">${ml.map(a => { const r = resultOf(a); return `<div class="it"><span class="m" style="flex:none">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'daily' || a.mode === 'extra' ? 'g' : ''}">${a.mode === 'daily' ? (a.qd && a.qd !== a.d ? jd(a.qd) + 'の分' : 'ノルマ') : a.mode === 'extra' ? 'おまけ' : '出し直し'}</span>${hintTagH(a)}<span class="mq">${probH(a.p)}</span><span>${a.res ? 'こたえ ' + resH(a.p, a.res) : '手書き'}</span><b style="color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : r === 'ng' ? '×' : '採点待ち'}</b>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}${a.strokes && a.res ? `<details><summary>メモを見る</summary><span class="big-mini" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || 'm')}</span></details>` : ''}</div>`; }).join('')}</div>` : '<p class="hint">まだありません。</p>';
   if (!mathDirty) { const ms = mathSet(); $('#setmath').innerHTML = MKEYS.map(k => `<button class="chip" style="font-size:17px" data-act="mset" data-k="${k}" aria-pressed="${ms.kinds.includes(k)}">${esc(MK[k][0])}</button>`).join(''); $('#setmathn').value = String(ms.n); }
 
   const cnt = {};
@@ -1249,6 +1360,48 @@ function explH(p) {
   if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
+/* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', en:'円周と直径', bun:'文章題'};
+const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
+function hintOf(p) {
+  const k = p.k, t = p.t;
+  if (k === 'custom') { const it = S.items[p.id] || {}, h1 = it.h1 || '', h2 = it.h2 || ''; if (!h1 && !h2) return null; return h1 ? [esc(h1), esc(h2)] : [esc(h2), '']; }
+  if (k === 'yaku') { const g = gcd(p.n, p.d); return [hLoc('yaku', 1, [2, 3, 5].includes(g) ? '例題1' : '例題3'), `分母の ${p.d} と分子の ${p.n} を、どちらもわりきれる数をさがそう。2、3、5…と順にためして、わったあとも まだわれないか見てね。`]; }
+  if (k === 'tsu') { const d1 = p.a[1], d2 = p.b[1], mx = Math.max(d1, d2), mn = Math.min(d1, d2); return [hLoc('tsu', 1, mx % mn === 0 ? '例題1' : gcd(d1, d2) === 1 ? '例題2' : '例題3'), `大きいほうの分母 ${mx} の倍数を順に書いて、${mn} でもわりきれる いちばん小さい数を見つけよう。分子にも、分母にかけた数と同じ数をかけてね。`]; }
+  if (k === 'fadd' || k === 'fsub') {
+    const sub = k === 'fsub', o = fracOp(p, sub), red = gcd(o.raw, o.L) > 1;
+    const w = sub ? (red ? [2, '例題6'] : [1, '例題3']) : (o.raw > o.L ? [2, '例題5'] : red ? [1, '例題4'] : [1, '例題2']);
+    return [hLoc('fr', w[0], w[1]), `分母の ${p.a[1]} と ${p.b[1]} の最小公倍数で通分してから、分子どうしを${sub ? 'ひき' : 'たし'}算しよう。さいごに、約分できるか・仮分数になっていないかも見てね。`];
+  }
+  if (k === 'dmul') return [hLoc('dec', 1, p.y % 10 === 0 ? '例題1' : (p.x * p.y) % 10 === 0 ? '例題3' : '例題2'), `小数点がないものとして ${p.x} × ${p.y % 10 ? p.y : p.y / 10} を計算しよう。それから、かけられる数とかける数の、小数点から右のけた数をたした分だけ、答えに小数点をうとう。`];
+  if (k === 'ddiv') return [hLoc('dec', 2, '例題6'), `わる数の ${decS(p.y, 1)} が整数になるように、小数点を右に1けたうつそう。わられる数 ${decS(p.q * p.y, 2)} の小数点も、同じだけ右にうつしてから計算しよう。`];
+  if (k === 'bun') return [hLoc('bun', 1, '例題' + (t + 1)), ['「1mあたりの重さ」×「何m」で、全部の重さになるよ。', '全部の長さ ÷ 1本の長さ で、何本できるかがわかるよ。', '「のこり」はひき算。分母をそろえて（通分して）からひこう。', '「あわせて」はたし算。分母をそろえて（通分して）からたそう。', '5回の点数をぜんぶたして、回数の 5 でわろう。'][t]];
+  if (k === 'tak') {
+    const nm = p.n ? polyN(p.n) : '';
+    return [hLoc('tak', t <= 3 ? 1 : 2, ['例題1', '例題2', '例題3', '例題4', 'ポイント4と例題6', 'ポイント5と例題7'][t]),
+      [`まわりの長さ ＝ 1辺 × 辺の数。${nm}の辺は ${p.n} 本だよ。`, `1辺 ＝ まわりの長さ ÷ 辺の数。${nm}の辺は ${p.n} 本だよ。`, `円の中心のまわりは 360°。それを ${p.n} こに等しく分けよう。`, `360° を ${360 / p.n}° ずつ区切ると、いくつに分かれるかな。`, `中心と頂点を結んでできる二等辺三角形を考えよう。中心の角は 360 ÷ ${p.n}。三角形の3つの角の和は 180° だよ。`, '正六角形の1辺は、円の半径と同じ長さになるよ。'][t]];
+  }
+  if (k === 'wari') return [hLoc('wari', t <= 3 ? 1 : 2, ['例題1', '例題2', '例題3', '例題4', '例題6', '例題5', '例題7', '例題8', '例題9', '例題10'][t]),
+    ['小数を百分率にするには、100 をかける（小数点を右へ2けた）。', '百分率を小数にするには、100 でわる（小数点を左へ2けた）。', '1割 ＝ 0.1、1分 ＝ 0.01、1厘 ＝ 0.001。それぞれ小数にしてたそう。', '小数第一位が「割」、第二位が「分」、第三位が「厘」だよ。',
+     `くらべる量 ＝ もとにする量 × 割合。${p.P}% を小数になおしてから かけよう。`, '割合 ＝ くらべる量 ÷ もとにする量。出た小数を百分率になおそう。', '定員（もとにする量）がわからない問題。もとにする量 ＝ くらべる量 ÷ 割合。',
+     `${p.P}% 増えると、去年の（100 ＋ ${p.P}）% になるよ。`, `${p.P}% 引きは、もとのねだんの（100 − ${p.P}）% になるよ。`, `${p.x}割引きのねだんは、もとのねだんの ${10 - p.x}割。もとのねだん ＝ 代金 ÷ 割合。`][t]];
+  if (k === 'en') return [hLoc('en', t <= 1 ? 1 : 2, '例題' + (t + 1)),
+    ['円周 ＝ 直径 × 3.14 だよ。', '半径が書いてあるよ。まず 2 倍して直径にしよう。', '直径 ＝ 円周 ÷ 3.14 だよ。', 'まず 円周 ÷ 3.14 で直径を出そう。半径はその半分。', '半円のまわり ＝ 円周の半分 ＋ 直径（まっすぐなところ）。', '円周は直径に比例する。ふえた直径の分 × 3.14 だけ長くなるよ。'][t]];
+  if (k === 'setsu') {
+    const S7 = [['tsu', 1, '例題4', '通分して分母をそろえてから、分子をくらべよう。'], ['dec', 1, 'ポイント2と例題4', 'かける数が 1 より大きいか、小さいかを見よう。'], ['dec', 2, 'ポイント4と例題7', 'わる数が 1 より大きいか、小さいかを見よう。'],
+      ['yaku', 1, 'ポイント4と例題4', '分母と分子を、1 より大きい同じ数でわれるか、2、3、5、7…でためそう。'], ['tsu', 1, 'ポイント2と例題3', p.a ? `${p.a[1]} と ${p.b[1]} の最小公倍数を考えよう。` : ''], ['bun', 1, 'ポイント3と例題5', '平均 ＝ 合計 ÷ 個数 だよ。'],
+      ['tak', 2, '例題5', `360 ÷ ${p.g} がわり切れるか考えよう。`], ['tak', 2, 'ポイント5', '中心と頂点を結んでできる6つの三角形は、どんな三角形かな。'], ['wari', 2, '例題11', 'それぞれ「入った回数 ÷ 全部の回数」で割合を出してくらべよう。'], ['en', 2, 'ポイント6', '円周 ＝ 直径 × 3.14 の式で、直径が2倍になるとどうなるか考えよう。']][t];
+    return S7 ? [hLoc(S7[0], S7[1], S7[2]), S7[3]] : null;
+  }
+  return null;
+}
+function hintAreaH(c) {
+  const s = MS[c]; if (!s) return '';
+  const h = hintOf(s.p); if (!h) return '';
+  const lv = s.hint || 0, more = lv === 0 || (lv === 1 && h[1]);
+  return `<div class="hintbox" id="hb-${c}">${lv >= 1 ? `<p>ヒント：${h[0]}</p>` : ''}${lv >= 2 && h[1] ? `<p class="hl2">${h[1]}</p>` : ''}${more ? `<button type="button" class="btn hbtn" data-act="mhint" data-c="${c}">${lv ? 'もっとヒント' : 'ヒント'}</button>` : ''}</div>`;
+}
+const hintTagH = a => a && a.hint ? `<span class="tag" style="background:var(--hl);color:#1b2440">ヒントを見た（${a.hint >= 2 ? '考え方まで' : 'プリントの場所'}）</span>` : '';
 const FL = {fr:['分子', '分母'], tsu:['1つ目の分子', '1つ目の分母', '2つ目の分子', '2つ目の分母'], mix:['帯分数の整数', '分子', '分母'], dec:['答え'], buai:['割', '分', '厘']};
 function resH(p, v) {
   const A = mathAns(p), x = i => esc(v[i] || ''), fr = (i, j) => `<span class="fr"><i>${x(i)}</i><i>${x(j)}</i></span>`;
@@ -1313,12 +1466,12 @@ function mathCardH(c, head) {
   const s = MS[c], p = s.p, A = mathAns(p), hand = A.f === 'hand';
   const q = `<p class="q${LONGQ(p) ? ' sm' : ''}">${probH(p)}</p>`;
   if (s.step === 'q') {
-    if (hand) return `<div class="card">${head}${q}<p class="hint">わくを押すと、大きなわくで書けます。</p><div class="pad" id="mpad-${c}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="mclr" data-c="${c}">消す</button><button class="btn main big" data-act="msub" data-c="${c}" id="msub-${c}" disabled>書けた</button></div></div>`;
-    return `<div class="card">${head}${q}<div class="pad" id="mpad-${c}"></div><div class="ansrow" id="af-${c}">${fieldsH(c)}</div><p class="mmsg" id="amsg-${c}" role="alert">${esc(s.msg || '')}</p>${A.f === 'mix' ? '<p class="hint" style="text-align:center">帯分数で答えるときは、左のわくに整数を入れよう。</p>' : ''}${keypadH(c, A.f === 'dec')}<div class="row" style="justify-content:center"><button class="btn main big" data-act="mcheck" data-c="${c}">答え合わせ</button></div></div>`;
+    if (hand) return `<div class="card">${head}${q}${hintAreaH(c)}<p class="hint">わくを押すと、大きなわくで書けます。</p><div class="pad" id="mpad-${c}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="mclr" data-c="${c}">消す</button><button class="btn main big" data-act="msub" data-c="${c}" id="msub-${c}" disabled>書けた</button></div></div>`;
+    return `<div class="card">${head}${q}${hintAreaH(c)}<div class="pad" id="mpad-${c}"></div><div class="ansrow" id="af-${c}">${fieldsH(c)}</div><p class="mmsg" id="amsg-${c}" role="alert">${esc(s.msg || '')}</p>${A.f === 'mix' ? '<p class="hint" style="text-align:center">帯分数で答えるときは、左のわくに整数を入れよう。</p>' : ''}${keypadH(c, A.f === 'dec')}<div class="row" style="justify-content:center"><button class="btn main big" data-act="mcheck" data-c="${c}">答え合わせ</button></div></div>`;
   }
   const a = S.answers[s.ans] || {};
   const strokes = a.strokes ? `<span${hand ? ' class="big-mini xl"' : ''} data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || (hand ? 'w' : 'm'))}</span>` : '';
-  const next = `<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="mnext" data-c="${c}">つぎへ</button></div>`;
+  const next = `${a.hint ? `<p class="hint">ヒントを見て といたね。わからなかったところは、解説プリントでもう一度読もう。</p>` : ''}<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="mnext" data-c="${c}">つぎへ</button></div>`;
   if (hand) return `<div class="card mres">${head}<p class="rk" style="color:var(--ink)">書けたね！<br><small style="font-size:17px">○か×かは、おうちの人が見て決めます</small></p>${q}<p class="hint">きみの答え</p>${strokes}<p class="hint">答えの例</p><p class="q sm">${ansH(p)}</p><p class="note">${explH(p)}</p>${next}</div>`;
   const ok = a.auto === 'ok';
   return `<div class="card mres">${head}<p class="rk ${ok ? 'ok' : 'ng'}">${ok ? '<b>○</b>せいかい！' : '<b>×</b>ざんねん<br><small style="font-size:17px">あした、にた問題がもう一度出ます</small>'}</p>${q}<p>きみの答え：<span style="font:600 26px 'Klee One',serif">${resH(p, a.res || [])}</span></p>${ok ? '' : `<p class="hint">正しい答え</p><p class="ans" style="font-size:44px">${ansH(p)}</p>`}<p class="note">${explH(p)}</p>${strokes ? '<p class="hint">きみのメモ</p>' + strokes : ''}${next}</div>`;
@@ -1350,7 +1503,7 @@ function mathDone(c, r) {
   const it = s.p.k === 'custom' ? S.items[s.p.id] : S.items['m-' + s.p.k];
   let strokes = s.pad && s.pad.boxes.some(b => b.length) ? s.pad.boxes.map(b => b.map(x => x.slice())) : null;
   if (strokes) { while (strokes.length > 1 && !strokes[strokes.length - 1].length) strokes.pop(); strokes = fitSize(strokes); }
-  const extra = {mode: s.mode, p: s.p, pk: s.pad ? s.pad.kind : '', ...(s.mode === 'daily' && s.qd ? {qd: s.qd} : {})};
+  const extra = {mode: s.mode, p: s.p, pk: s.pad ? s.pad.kind : '', ...(s.mode === 'daily' && s.qd ? {qd: s.qd} : {}), ...(s.hint ? {hint: s.hint} : {})};
   if (r) Object.assign(extra, {res: s.vals.slice(), auto: r});
   if (strokes) Object.assign(extra, {sv: 3, strokes});
   const a = newAnswer(it, extra);
@@ -1420,7 +1573,7 @@ function render() {
   $('#v-kyou').hidden = v !== 'kyou'; $('#v-oya').hidden = v !== 'oya';
   $('#n-kyou').setAttribute('aria-current', v === 'kyou' ? 'page' : 'false');
   $('#n-oya').setAttribute('aria-current', v === 'oya' ? 'page' : 'false');
-  if (v === 'kyou') { renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPrac(); renderMath(); }
+  if (v === 'kyou') { renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPrac(); renderMath(); }
   else renderOya();
 }
 
@@ -1434,6 +1587,9 @@ document.addEventListener('click', async e => {
     put('days', d); render();
   } else if (act === 'mf') { const s = MS[b.dataset.c]; if (s) { s.focus = +b.dataset.i; updFields(b.dataset.c); } }
   else if (act === 'mk') mathKey_(b.dataset.c, b.dataset.k);
+  else if (act === 'mhint') { const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return; s.hint = Math.min(2, (s.hint || 0) + 1); const el = document.getElementById('hb-' + c); if (el) el.outerHTML = hintAreaH(c); }
+  else if (act === 'pronrec') pronRec(b.dataset.id);
+  else if (act === 'pron') { const id = b.dataset.id; if (!S.items[id]) return; togglePron(id); const on = pronOf(today(), id); document.querySelectorAll('[data-act="pron"]').forEach(x => { if (x.dataset.id === id) x.setAttribute('aria-pressed', on); }); renderPron(); }
   else if (act === 'mclr') { const s = MS[b.dataset.c]; if (s && s.pad) s.pad.clear(); }
   else if (act === 'mcheck' || act === 'msub') {
     const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return;
@@ -1632,7 +1788,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261219-2" style="text-align:center;opacity:.6;margin:16px 0">12月19日の版2（Claudeからの追加）</p>
+<p class="hint" id="ver" data-ver="20261220-1" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版1（ヒント・発音れんしゅう）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
