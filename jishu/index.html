@@ -973,10 +973,21 @@ function prWords(t) {
 }
 const pvOf = (d, id) => (day(d).pv || {})[id] || null;
 const pvTxt = v => !v ? '' : v.best != null ? `いちばん ${v.best}点` : v.ok ? '聞き取れた' : '';
+/* 発音れんしゅうのカードは英語のつづりが見えるので、その日に書く英単語（出し直し・きょう覚える英単語・週末テスト）を書きおわってから開く */
+function enWriteLeft(t) {
+  const lv = isWE(t) ? [] : learnLeft(t).filter(i => i.type === 'e');
+  return {rev: dueOf('e').length, learn: lv.length, wt: wtLeft().filter(i => i.type === 'e').length};
+}
 function renderPron() {
   const t = today(), box = $('#pron'); if (!box) return;
   const ws = prWords(t), done = ws.filter(i => pronOf(t, i.id)).length;
   const say = 'speechSynthesis' in window;
+  const L = enWriteLeft(t), nL = L.rev + L.learn + L.wt;
+  if (ws.length && nL) {
+    const what = [L.learn ? `きょう覚える英単語 ${L.learn} こ` : '', L.rev ? `英語の出し直し ${L.rev} こ` : '', L.wt ? `週末テストの英単語 ${L.wt} こ` : ''].filter(Boolean).join('、');
+    box.innerHTML = `<div class="card pronbox" style="background:var(--bg)"><b>英単語の発音れんしゅう　まだひらきません</b><p class="hint" style="margin:4px 0 0">先に英単語を書こう。あと <b style="color:var(--ink)">${nL} こ</b>（${esc(what)}）を書きおわったら、ここがひらいて「言ってみる」ができます。</p></div>`;
+    return;
+  }
   box.innerHTML = ws.length ? `<div class="card pronbox"><b>英単語の発音れんしゅう　チェック ${done} / ${ws.length}</b><p class="hint" style="margin:4px 0 0">「お手本」を聞いて「言ってみる」を押そう。別のアプリで練習した単語は、右の丸を押してチェックしよう。</p><div class="list">${ws.map(i => `<div class="it" style="flex-wrap:wrap"><span class="w en">${esc(i.a)}</span><span class="m">${esc(i.r)}</span>${say ? `<button class="btn" style="min-height:44px;padding:4px 12px" data-act="sayit" data-id="${esc(i.id)}">お手本</button>` : ''}${prRecBtnH(i.id, '', true)}<button class="chk pron" style="width:auto;min-height:44px;margin:0" data-act="pron" data-id="${esc(i.id)}" aria-pressed="${pronOf(t, i.id)}" aria-label="発音チェック ${esc(i.a)}"><i></i></button><span class="prres m" data-prid="${esc(i.id)}" style="flex-basis:100%">${PRES[i.id] || esc(pvTxt(pvOf(t, i.id)))}</span></div>`).join('')}</div></div>` : '';
 }
 
@@ -2010,7 +2021,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-4" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版4（英単語の発音の点数表・子どもの画面は日本語と点数だけ）</p>
+<p class="hint" id="ver" data-ver="20261220-5" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版5（発音の点数表・発音れんしゅうは英単語を書いてから）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
