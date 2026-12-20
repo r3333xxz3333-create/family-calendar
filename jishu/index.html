@@ -281,6 +281,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
    <div id="pvt"></div>
    <h2>今週 <small>「先」は前の日に先にやった分。発音は英単語の発音チェック</small></h2>
    <div id="week"></div>
+   <h2>週ごとの算数の単元 <small>その週に出す単元を選ぶ</small></h2>
+   <div id="wunit"></div>
    <h2>算数の記録 <small>この1週間</small></h2>
    <div id="mathlog"></div>
    <h2>よくまちがえるもの</h2>
@@ -1272,6 +1274,36 @@ function renderLock() {
   $('#pinbtn').textContent = has ? 'ひらく' : 'この番号に決める';
   $('#lock').hidden = unlocked; $('#oya').hidden = !unlocked;
 }
+let wuWeek = '', wuDirty = false;
+function wuWeeks() { const m = monOf(today()), l = []; for (let i = 0; i < 8; i++) l.push(addDays(m, i * 7)); return l; }
+function wuLabel(mon) { const i = Math.round((new Date(mon) - new Date(monOf(today()))) / 864e5 / 7); return jd(mon) + '〜' + jd(addDays(mon, 6)) + (i === 0 ? '　今週' : i === 1 ? '　来週' : ''); }
+function renderWunit() {
+  const box = $('#wunit'); if (!box) return;
+  const ws = wuWeeks(); if (!ws.includes(wuWeek)) { wuWeek = isWE(today()) ? ws[1] : ws[0]; wuDirty = false; }
+  if (wuDirty && box.innerHTML) return;
+  const pk = weekPick(wuWeek), chip = (u, n) => `<button class="chip" style="font-size:17px" data-act="wuset" data-u="${u}" aria-pressed="${pk.includes(u)}">${esc(n)}</button>`;
+  const set = ws.filter(m => weekPick(m).length);
+  box.innerHTML = `<div class="card"><label for="wuweek" style="margin-top:0">週をえらぶ（月〜日）</label><select id="wuweek" style="max-width:340px">${ws.map(m => `<option value="${m}"${m === wuWeek ? ' selected' : ''}>${esc(wuLabel(m))}${weekPick(m).length ? '　★' : ''}</option>`).join('')}</select>
+<label>この週にやる単元（押して選ぶ・いくつでも）</label><div class="chips" id="wuchips">${MU.map(u => chip(u[0], u[1])).join('')}</div>
+<label>いっしょに出す問題</label><div class="chips">${MU_X.map(x => chip(x[0], x[1])).join('')}</div>
+<p class="hint">選んだ週は、毎日の算数（ノルマとおまけ）に、選んだ単元の問題だけが出ます。文章題と説明する問題は、ここで選んだときだけ入ります。1日の問題数は下の設定のとおりです。選んでいない週は、これまでどおり設定の「毎日出す算数の問題」から出ます。まちがえた問題の出し直しは、単元に関係なく出ます。</p>
+<div class="row"><button class="btn main" id="wusave">この週はこの単元にする</button><button class="btn" id="wuclear"${pk.length ? '' : ' disabled'}>この週の選択をやめる</button></div>
+<p style="margin-bottom:0"><b>選んである週</b></p>${set.length ? `<div class="list">${set.map(m => `<div class="it"><span class="m" style="flex:none">${esc(wuLabel(m))}</span><span class="m">${weekPick(m).map(u => esc(muName(u))).join('・')}</span></div>`).join('')}</div>` : '<p class="hint" style="margin-top:4px">まだありません。いまは毎週、いつもの設定から出ています。</p>'}</div>`;
+  $('#wuweek').addEventListener('change', e => { wuWeek = e.target.value; wuDirty = false; box.innerHTML = ''; renderWunit(); });
+  $('#wusave').addEventListener('click', () => {
+    const us = [...box.querySelectorAll('[data-act="wuset"]')].filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.u);
+    if (!us.length) { toast('単元を1つ以上選んでください（やめるときは「この週の選択をやめる」）'); return; }
+    if (!us.some(u => MU_BY[u])) { toast('文章題・説明する問題のほかに、単元も1つ以上選んでください'); return; }
+    wuSave(wuWeek, us); toast(wuLabel(wuWeek).split('　')[0] + 'の週を保存しました');
+  });
+  $('#wuclear').addEventListener('click', () => { wuSave(wuWeek, null); toast('この週は、いつもの設定にもどしました'); });
+}
+function wuSave(mon, us) {
+  const old = weekRow().w || {}, w = {}, keep = addDays(monOf(today()), -56);
+  Object.keys(old).forEach(k => { if (k >= keep && k !== mon && Array.isArray(old[k]) && old[k].length) w[k] = old[k]; });
+  if (us) w[mon] = us;
+  put('settings', {id:'weeks', w}); wuDirty = false; MS.math = null; mathKey = ''; $('#wunit').innerHTML = ''; render();
+}
 function renderOya() {
   renderLock();
   if (!unlocked) return;
@@ -1321,9 +1353,10 @@ function renderOya() {
   const late = items().filter(i => i.status === 'active' && i.due && i.due < t);
   $('#week').innerHTML = `<table><thead><tr><th>日</th><th>ノルマ（プリント・算数）</th><th>出し直し</th><th>発音</th><th>確認</th></tr></thead><tbody>${rows}</tbody></table>` + (late.length ? `<p class="note">予定の日を過ぎた出し直しが ${late.length} こあります：${late.map(i => esc(i.a)).join('、')}</p>` : '');
 
+  renderWunit();
   const ml = answers().filter(a => a.type === 'm' && a.p && a.d >= addDays(t, -6)).sort((x, y) => x.t < y.t ? 1 : -1).slice(0, 40);
   $('#mathlog').innerHTML = ml.length ? `<div class="list">${ml.map(a => { const r = resultOf(a); return `<div class="it"><span class="m" style="flex:none">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'daily' || a.mode === 'extra' ? 'g' : ''}">${a.mode === 'daily' ? (a.qd && a.qd !== a.d ? jd(a.qd) + 'の分' : 'ノルマ') : a.mode === 'extra' ? 'おまけ' : '出し直し'}</span>${hintTagH(a)}<span class="mq">${probH(a.p)}</span><span>${a.res ? 'こたえ ' + resH(a.p, a.res) : '手書き'}</span><b style="color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : r === 'ng' ? '×' : '採点待ち'}</b>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}${a.strokes && a.res ? `<details><summary>メモを見る</summary><span class="big-mini" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || 'm')}</span></details>` : ''}</div>`; }).join('')}</div>` : '<p class="hint">まだありません。</p>';
-  if (!mathDirty) { const ms = mathSet(); $('#setmath').innerHTML = MKEYS.map(k => `<button class="chip" style="font-size:17px" data-act="mset" data-k="${k}" aria-pressed="${ms.kinds.includes(k)}">${esc(MK[k][0])}</button>`).join(''); $('#setmathn').value = String(ms.n); }
+  if (!mathDirty) { const ms = mathMain(); $('#setmath').innerHTML = MKEYS.map(k => `<button class="chip" style="font-size:17px" data-act="mset" data-k="${k}" aria-pressed="${ms.kinds.includes(k)}">${esc(MK[k][0])}</button>`).join(''); $('#setmathn').value = String(ms.n); }
 
   const cnt = {};
   answers().forEach(a => { if (resultOf(a) === 'ng') cnt[a.item] = (cnt[a.item] || 0) + 1; });
@@ -1431,7 +1464,17 @@ const MKEYS = Object.keys(MK);
 const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','godo','tai','fbun','kaku','tenkai','haya','kawa','sho10','hirei','bai','yakusu','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
 const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'godo', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai', 'haya', 'kawa', 'tai', 'sho10', 'hirei', 'bai', 'yakusu'];
-const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
+const mathMain = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
+/* 週ごとの単元：おうちの人が選んだ週は、その週（月〜日。漢字・英単語の週と同じ）の毎日の算数に、選んだ単元の問題だけを出す。
+   記録の settings の 'weeks' 行に {w: {その週の月曜: [単元のid…]}} で入れる。選んでいない週は mathMain()（いつもの設定）のまま */
+const MU = [['sho10','整数と小数',['sho10']], ['tai','体積',['tai']], ['hirei','比例',['hirei']], ['dkake','小数のかけ算',['dmul','dkake']], ['dwari','小数のわり算',['ddiv','dwari']], ['wari','割合（1）',['wari']], ['godo','合同な図形',['godo']], ['seisu','整数（倍数と約数）',['bai','yakusu']], ['bunsu','分数（約分・通分・たし算ひき算・わり算と分数）',['yaku','tsu','fadd','fsub','fbun']], ['heikin','平均',['heikin']], ['tani','単位量あたりの大きさ',['tani']], ['men','面積',['men']], ['wari2','割合（2）',['wari2']], ['graf','割合のグラフ',['graf']], ['tak','正多角形と円',['tak','en']], ['kaku','角柱と円柱',['kaku','tenkai']], ['haya','速さ',['haya']], ['kawa','変わり方',['kawa']]];
+const MU_X = [['bun','文章題'], ['setsu','説明する問題']];
+const MU_BY = Object.fromEntries(MU.map(u => [u[0], u]));
+const weekRow = () => S.settings.weeks || {id:'weeks', w:{}};
+const weekPick = mon => { const l = (weekRow().w || {})[mon]; return Array.isArray(l) ? l.filter(u => MU_BY[u] || MU_X.some(x => x[0] === u)) : []; };
+const weekKinds = mon => { const ks = []; weekPick(mon).forEach(u => (MU_BY[u] ? MU_BY[u][2] : [u]).forEach(k => { if (MK[k] && !ks.includes(k)) ks.push(k); })); return ks; };
+const muName = u => MU_BY[u] ? MU_BY[u][1] : (MU_X.find(x => x[0] === u) || ['', ''])[1];
+const mathSet = d => { const b = mathMain(), mon = monOf(d || today()), ks = weekKinds(mon); return ks.length ? {kinds: ks, n: b.n, week: mon} : b; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
 const lcm = (a, b) => a / gcd(a, b) * b;
@@ -3642,7 +3685,7 @@ function pickKind(i, set) {
 }
 let mathKey = '';
 function renderMath(force) {
-  const box = $('#math'), t = today(), set = mathSet(), d = day(t), act = activeQ(), lastQ = curQ();
+  const box = $('#math'), t = today(), d = day(t), act = activeQ(), lastQ = curQ(), set = mathSet(act || t);
   if (!set.kinds.length) { if (mathKey !== 'off') box.innerHTML = '<p class="hint">算数の問題は、いまはお休みです。</p>'; mathKey = 'off'; MS.math = null; return; }
   const ex = d.extra || 0, exd = extraDone(t);
   let mode = '', qd = '', done = [], target = 0;
@@ -3660,7 +3703,7 @@ function renderMath(force) {
     box.innerHTML = `<div class="card done">${esc(msg)}<br><span class="hint">${dd.length ? `○ ${ok} / ${dd.length} 問${w ? '（おうちの人の採点待ち ' + w + '）' : ''}` : ''}</span><div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-act="mmore">${lastQ ? 'もう' : 'やりたい人は '}${set.n}問やる</button></div></div>`;
     return;
   }
-  const head = `<div class="row"><span class="tag">${esc(MK[s.p.k][0])}</span>${s.mode === 'daily' && s.qd !== t ? `<span class="tag g">${esc(jd(s.qd))}の分</span>` : s.mode === 'extra' ? '<span class="tag g">おまけ</span>' : ''}<span class="hint" style="margin:0">${s.no} / ${s.target} 問目</span></div>`;
+  const head = `<div class="row"><span class="tag">${esc(MK[s.p.k][0])}</span>${s.mode === 'daily' && s.qd !== t ? `<span class="tag g">${esc(jd(s.qd))}の分</span>` : s.mode === 'extra' ? '<span class="tag g">おまけ</span>' : ''}<span class="hint" style="margin:0">${s.no} / ${s.target} 問目</span></div>${set.week && s.mode !== 'rev' ? `<p class="hint" style="margin:4px 0 0">今週の単元：${weekPick(set.week).filter(u => MU_BY[u]).map(u => esc(muName(u))).join('・')}</p>` : ''}`;
   box.innerHTML = mathCardH('math', head);
   mountMath('math', box);
 }
@@ -3757,6 +3800,7 @@ document.addEventListener('click', async e => {
     const d = {...day(today())}; d.ahead = nx; put('days', d); MS.math = null; render(); toTop('#quota');
   } else if (act === 'mmore') { const d = {...day(today())}; d.extra = (d.extra || 0) + mathSet().n; put('days', d); MS.math = null; render(); }
   else if (act === 'mset') { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); mathDirty = true; }
+  else if (act === 'wuset') { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); wuDirty = true; }
   else if (act === 'clear') { const R = RQ[b.dataset.q]; if (R && R.pad) R.pad.clear(); }
   else if (act === 'ksub') {
     const R = RQ[b.dataset.q]; if (!R || !R.pad || !R.pad.full() || !R.cur) return;
@@ -3924,7 +3968,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-19" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版19（算数に「整数と小数」「比例」「倍数と公倍数」「約数と公約数」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-20" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版20（おうちの人の画面で、週ごとに算数の単元を選べるように）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
