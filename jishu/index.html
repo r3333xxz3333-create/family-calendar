@@ -163,6 +163,7 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .chip{min-height:44px;padding:6px 14px;border-radius:99px;border:2px solid var(--line);background:var(--bg);font:600 20px "Klee One",serif;cursor:pointer}
 .chip[aria-pressed=true]{border-color:var(--red);color:var(--red)}
 table{width:100%;border-collapse:collapse;font-size:15px}
+.msvg{display:block;width:100%;margin:8px auto 10px;border:1px solid var(--line);border-radius:8px}
 .gsvg{display:block;width:100%;max-width:560px;margin:8px auto;color:var(--ink)}.gsvg.gpie{max-width:330px}
 table.gtab{width:auto;margin:8px auto}.gtab td,.gtab th{border:1px solid var(--line);text-align:center;padding:4px 8px;color:var(--ink);font-size:15px;white-space:nowrap}
 .pvt td,.pvt th{vertical-align:middle}.pvt tr.pvh td{background:var(--bg);font-size:14px}
@@ -1423,11 +1424,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], ddiv:['小数のわり算','わり切れる問題'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], ddiv:['小数のわり算','わり切れる問題'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','ddiv','tak','wari','en','tani','graf','heikin','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','ddiv','tak','wari','en','tani','graf','heikin','men','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -1665,6 +1666,96 @@ function heikinHint(p) {
     ['ぜんぶたして（合計）、個数でわろう。', '0 の日も 1日として数えるよ。わる数は日数。', '合計 ＝ 平均 × 個数。g を kg にするときは 1000 でわるよ。', 'A 組と B 組の合計をそれぞれ出してたし、全体の人数でわろう。平均どうしをたして 2 でわるのはまちがい。',
      '10歩の平均を出したら、さいごに ÷ 10 で 1歩にしよう。上から3けた目を四捨五入。', '道のり ＝ 歩はば × 歩数。平均を出しなおさなくていいよ。', 'まず ÷ 10 で歩はば。そのあと 歩はば × 歩数。', 'いちばん小さい数をひいて、のこりの平均を出したら、いちばん小さい数をたしもどそう。', 'はなれた記録を1つのぞいて、のこりの数でわろう。'][t]];
 }
+/* ---------- 面積（三角形・平行四辺形・台形・ひし形・四角形） ---------- */
+const MEN_TRI = [[3, 4, 5], [4, 3, 5], [6, 8, 10], [8, 6, 10], [5, 12, 13], [12, 5, 13], [9, 12, 15], [12, 9, 15], [8, 15, 17]]; // 横のずれ・高さ・ななめの辺
+function menFig(o) { // o.items（座標は cm、y は上向き）。文字は画面で 15px。図の大きさに合わせて 1cm を何px にするか決める
+  const it = o.items, fs = 15, tw = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) < 128 ? .6 : 1) * fs, 0), G = [];
+  it.forEach(e => { if (e[0] === 'poly') G.push(...e[1]); if (e[0] === 'line') G.push(e[1], e[2]); if (e[0] === 'grid') G.push([e[1], e[3]], [e[2], e[4]]); });
+  const gx = G.map(q => q[0]), gy = G.map(q => q[1]), u = Math.min(300 / Math.max(.1, Math.max(...gx) - Math.min(...gx)), 210 / Math.max(.1, Math.max(...gy) - Math.min(...gy)), 30);
+  const P = G.slice(), T = [];
+  it.forEach(e => {
+    if (e[0] === 'lab') { const [, p, q, t, side] = e, dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), nx = dy / L * side, ny = -dx / L * side, off = (6 + Math.abs(nx) * tw(t) * .5 + Math.abs(ny) * fs * .3) / u; T.push([(p[0] + q[0]) / 2 + nx * off, (p[1] + q[1]) / 2 + ny * off, t, 'middle']); }
+    if (e[0] === 'text') T.push([e[1] + (e[5] || 0) / u, e[2] + (e[6] || 0) / u, e[3], e[4] || 'middle']);
+  });
+  T.forEach(([x, y, t, a]) => { const w = tw(t) / u, x0 = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x; P.push([x0, y - fs * .6 / u], [x0 + w, y + fs * .6 / u]); });
+  const m = 6 / u, X0 = Math.min(...P.map(q => q[0])) - m, X1 = Math.max(...P.map(q => q[0])) + m, Y0 = Math.min(...P.map(q => q[1])) - m, Y1 = Math.max(...P.map(q => q[1])) + m;
+  const X = x => ((x - X0) * u).toFixed(1), Y = y => ((Y1 - y) * u).toFixed(1), W = (X1 - X0) * u, H = (Y1 - Y0) * u;
+  let s = `<rect x="0" y="0" width="${W.toFixed(1)}" height="${H.toFixed(1)}" rx="8" fill="#fff"/>`;
+  it.forEach(e => {
+    if (e[0] === 'grid') { for (let x = e[1]; x <= e[2]; x++) s += `<line x1="${X(x)}" y1="${Y(e[3])}" x2="${X(x)}" y2="${Y(e[4])}" stroke="#9bb7d4" stroke-width=".8"/>`; for (let y = e[3]; y <= e[4]; y++) s += `<line x1="${X(e[1])}" y1="${Y(y)}" x2="${X(e[2])}" y2="${Y(y)}" stroke="#9bb7d4" stroke-width=".8"/>`; }
+    if (e[0] === 'poly') s += `<polygon points="${e[1].map(q => X(q[0]) + ',' + Y(q[1])).join(' ')}" fill="${e[2] || '#f6d6b8'}" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/>`;
+    if (e[0] === 'line') s += `<line x1="${X(e[1][0])}" y1="${Y(e[1][1])}" x2="${X(e[2][0])}" y2="${Y(e[2][1])}" stroke="${e[4] || '#222'}" stroke-width="1.5"${e[3] ? ' stroke-dasharray="5,4"' : ''}/>`;
+  });
+  it.forEach(e => { if (e[0] === 'ra') { const c = e[1], z = 9 / u, n = d => { const L = Math.hypot(...d); return [d[0] / L * z, d[1] / L * z]; }, a = n(e[2]), b = n(e[3]); s += `<polyline points="${X(c[0] + a[0])},${Y(c[1] + a[1])} ${X(c[0] + a[0] + b[0])},${Y(c[1] + a[1] + b[1])} ${X(c[0] + b[0])},${Y(c[1] + b[1])}" fill="none" stroke="#222" stroke-width="1.3"/>`; } });
+  T.forEach(([x, y, t, a]) => { const at = `x="${X(x)}" y="${(+Y(y) + fs * .36).toFixed(1)}" font-size="${fs}" font-weight="600" text-anchor="${a}"`; s += `<text ${at} fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round">${esc(t)}</text><text ${at} fill="#1b2440">${esc(t)}</text>`; });
+  return `<svg class="msvg" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" style="max-width:${Math.round(W)}px" role="img" aria-label="${esc(o.al || '図')}">${s}</svg>`;
+}
+function genMen() {
+  const k = 'men', t = ri(0, 9), tr = () => pick(MEN_TRI);
+  if (t === 0) { const [x, h, c] = tr(); return {k, t, x, h, c, bs: x + ri(2, 8)}; }       // 三角形（ななめの辺つき）
+  if (t === 1) { const [x, h, c] = tr(); return {k, t, x, h, c, bs: ri(Math.max(4, x), 14)}; } // 平行四辺形（ななめの辺つき）
+  if (t === 2) return {k, t, bs: ri(3, 8), e: ri(2, 5), h: ri(4, 10)};                        // 高さが外の三角形
+  if (t === 3) { const b = ri(3, 6); return {k, t, bs: b, e: b + ri(1, 4), h: ri(5, 10)}; }      // 高さが外の平行四辺形
+  if (t === 4) { const [x, h, c] = tr(), a = ri(3, 9); return {k, t, x, h, c, ua: a, bs: a + x + ri(0, 5)}; } // 台形（上底 a、下底 b）
+  if (t === 5) { const [x, h, c] = tr(); return {k, t, d1: x * 2, d2: h * 2, c}; }           // ひし形（1辺つき）
+  if (t === 6) { const d = ri(6, 14); let h1, h2; do { h1 = ri(2, 7); h2 = ri(2, 7); } while (h1 === h2); return {k, t, d, h1, h2, u: ri(1, d - 2), w: ri(1, d - 2)}; } // 四角形を対角線で分ける
+  if (t === 7) { let b, h; do { b = ri(4, 16); h = ri(3, 14); } while (b * h % 2); return {k, t, bs: b, h}; }   // 三角形の面積から高さ
+  if (t === 8) return {k, t, bs: ri(4, 15), h: ri(3, 12)};                                     // 平行四辺形の面積から底辺
+  const b = ri(4, 12), h1 = ri(2, 5), m = ri(2, 4); return {k, t, bs: b, h1, m};                  // 比例：高さを m 倍
+}
+function menFigOf(p) {
+  const t = p.t, C1 = '#f6d6b8', C2 = '#cfe3f5', C3 = '#d6ead3', C4 = '#f6cfe0';
+  if (t === 0) { const A = [0, 0], B = [p.bs, 0], Cc = [p.x, p.h], F = [p.x, 0];
+    return menFig({al: '三角形', items: [['poly', [A, B, Cc], C1], ['line', Cc, F, true], ['ra', F, [1, 0], [0, 1]], ['lab', A, B, p.bs + 'cm', 1], ['lab', A, Cc, p.c + 'cm', -1], ['text', p.x, p.h / 2, p.h + 'cm', 'start', 6]]}); }
+  if (t === 1) { const A = [0, 0], B = [p.bs, 0], Cc = [p.bs + p.x, p.h], Dd = [p.x, p.h], F = [p.x, 0];
+    return menFig({al: '平行四辺形', items: [['poly', [A, B, Cc, Dd], C3], ['line', Dd, F, true], ['ra', F, [1, 0], [0, 1]], ['lab', A, B, p.bs + 'cm', 1], ['lab', A, Dd, p.c + 'cm', -1], ['text', p.x, p.h / 2, p.h + 'cm', 'start', 6]]}); }
+  if (t === 2) { const A = [0, 0], B = [p.bs, 0], Cc = [p.bs + p.e, p.h], F = [p.bs + p.e, 0];
+    return menFig({al: '三角形', items: [['line', B, F, true], ['poly', [A, B, Cc], C2], ['line', Cc, F, true], ['ra', F, [-1, 0], [0, 1]], ['lab', A, B, p.bs + 'cm', 1], ['text', p.bs + p.e, p.h / 2, p.h + 'cm', 'start', 6]]}); }
+  if (t === 3) { const A = [0, 0], B = [p.bs, 0], Cc = [p.bs + p.e, p.h], Dd = [p.e, p.h], F = [p.bs + p.e, 0];
+    return menFig({al: '平行四辺形', items: [['line', B, F, true], ['poly', [A, B, Cc, Dd], C1], ['line', Cc, F, true], ['ra', F, [-1, 0], [0, 1]], ['lab', A, B, p.bs + 'cm', 1], ['text', p.bs + p.e, p.h / 2, p.h + 'cm', 'start', 6]]}); }
+  if (t === 4) { const A = [0, 0], B = [p.bs, 0], Cc = [p.x + p.ua, p.h], Dd = [p.x, p.h], F = [p.x, 0];
+    return menFig({al: '台形', items: [['poly', [A, B, Cc, Dd], C2], ['line', Dd, F, true], ['ra', F, [1, 0], [0, 1]], ['lab', Cc, Dd, p.ua + 'cm', 1], ['lab', A, B, p.bs + 'cm', 1], ['lab', A, Dd, p.c + 'cm', -1], ['text', p.x, p.h / 2, p.h + 'cm', 'start', 6]]}); }
+  if (t === 5) { const a = p.d1 / 2, b = p.d2 / 2, L = [-a, 0], R = [a, 0], Tt = [0, b], Bt = [0, -b];
+    return menFig({al: 'ひし形', items: [['poly', [L, Bt, R, Tt], C4], ['line', L, R, true], ['line', Tt, Bt, true], ['ra', [0, 0], [1, 0], [0, 1]], ['text', a / 2, 0, p.d1 + 'cm', 'middle', 0, -12], ['text', 0, b / 2, p.d2 + 'cm', 'start', 6], ['lab', Tt, L, p.c + 'cm', 1]]}); }
+  if (t === 6) { const A = [0, 0], Cc = [p.d, 0], Dd = [p.u, p.h1], B = [p.w, -p.h2];
+    return menFig({al: '四角形', items: [['poly', [A, B, Cc, Dd], C3], ['line', A, Cc, false, '#555'], ['line', Dd, [p.u, 0], true], ['line', B, [p.w, 0], true], ['ra', [p.u, 0], [p.u < p.d / 2 ? 1 : -1, 0], [0, 1]], ['ra', [p.w, 0], [p.w < p.d / 2 ? 1 : -1, 0], [0, -1]],
+      ['text', p.u, p.h1 / 2, p.h1 + 'cm', 'start', 6], ['text', p.w, -p.h2 / 2, p.h2 + 'cm', 'start', 6], ['text', Math.min(p.u, p.w) > p.d - Math.max(p.u, p.w) ? Math.min(p.u, p.w) / 2 : (p.d + Math.max(p.u, p.w)) / 2, 0, p.d + 'cm', 'middle', 0, 11]]}); }
+  return '';
+}
+const menArea = p => [p.bs * p.h / 2, p.bs * p.h, p.bs * p.h / 2, p.bs * p.h, (p.ua + p.bs) * p.h / 2, p.d1 * p.d2 / 2, p.d * (p.h1 + p.h2) / 2][p.t];
+function menQ(p) {
+  const t = p.t, f = menFigOf(p);
+  if (t <= 6) return f + ['三角形', '平行四辺形', '三角形', '平行四辺形', '台形', 'ひし形', '四角形'][t] + 'の面積を求めましょう。';
+  if (t === 7) return `面積が ${p.bs * p.h / 2}cm²、底辺が ${p.bs}cm の三角形があります。高さは何cm ですか。`;
+  if (t === 8) return `面積が ${p.bs * p.h}cm²、高さが ${p.h}cm の平行四辺形があります。底辺は何cm ですか。`;
+  return `底辺が ${p.bs}cm、高さが ${p.h1}cm の三角形の面積は ${p.bs * p.h1 / 2}cm² です。底辺はそのままで、高さを ${p.h1 * p.m}cm にすると、面積は何cm² になりますか。`;
+}
+function menAns(p) {
+  const t = p.t;
+  if (t <= 6) return {f: 'dec', v: menArea(p) * 1000, unit: 'cm²'};
+  if (t === 7) return {f: 'dec', v: p.h * 1000, unit: 'cm'};
+  if (t === 8) return {f: 'dec', v: p.bs * 1000, unit: 'cm'};
+  return {f: 'dec', v: p.bs * p.h1 * p.m * 500, unit: 'cm²'};
+}
+function menExpl(p) {
+  const t = p.t, a = decS(menArea(p) * 1000, 3);
+  if (t === 0) return `三角形の面積 ＝ 底辺 × 高さ ÷ 2。底辺 ${p.bs}cm と、それに垂直な高さ ${p.h}cm を使って ${p.bs} × ${p.h} ÷ 2 ＝ ${a}。ななめの ${p.c}cm は使いません。答えは ${a}cm²。`;
+  if (t === 1) return `平行四辺形の面積 ＝ 底辺 × 高さ。${p.bs} × ${p.h} ＝ ${a}。ななめの ${p.c}cm は使いません。答えは ${a}cm²。`;
+  if (t === 2) return `高さは図形の外の点線 ${p.h}cm。底辺は ${p.bs}cm（点線でのばした部分は入れない）。${p.bs} × ${p.h} ÷ 2 ＝ ${a} で ${a}cm²。`;
+  if (t === 3) return `高さは外の点線 ${p.h}cm。${p.bs} × ${p.h} ＝ ${a} で ${a}cm²。`;
+  if (t === 4) return `台形の面積 ＝（上底 ＋ 下底）× 高さ ÷ 2。（${p.ua} ＋ ${p.bs}）× ${p.h} ÷ 2 ＝ ${a}。ななめの ${p.c}cm は使いません。答えは ${a}cm²。`;
+  if (t === 5) return `ひし形の面積 ＝ 対角線 × 対角線 ÷ 2。${p.d1} × ${p.d2} ÷ 2 ＝ ${a}。1辺の ${p.c}cm は使いません。答えは ${a}cm²。`;
+  if (t === 6) return `対角線 ${p.d}cm で2つの三角形に分けます。${p.d} × ${p.h1} ÷ 2 ＋ ${p.d} × ${p.h2} ÷ 2 ＝ ${decS(p.d * p.h1 * 500, 3)} ＋ ${decS(p.d * p.h2 * 500, 3)} ＝ ${a} で ${a}cm²。`;
+  if (t === 7) return `三角形の面積 ＝ 底辺 × 高さ ÷ 2 を逆にたどって、高さ ＝ 面積 × 2 ÷ 底辺。${p.bs * p.h / 2} × 2 ÷ ${p.bs} ＝ ${p.h} で ${p.h}cm（長さなので cm）。`;
+  if (t === 8) return `平行四辺形の面積 ＝ 底辺 × 高さ なので、底辺 ＝ 面積 ÷ 高さ。${p.bs * p.h} ÷ ${p.h} ＝ ${p.bs} で ${p.bs}cm（長さなので cm）。`;
+  return `底辺が同じなら、面積は高さに比例します。高さが ${p.m}倍 なので、面積も ${p.m}倍。${p.bs * p.h1 / 2} × ${p.m} ＝ ${p.bs * p.h1 * p.m / 2} で ${p.bs * p.h1 * p.m / 2}cm²（${p.bs} × ${p.h1 * p.m} ÷ 2 でも同じ）。`;
+}
+function menHint(p) {
+  const t = p.t;
+  return [hLoc('men', [1, 2, 2, 2, 3, 3, 3, 3, 3, 3][t], ['ポイント2と例題2', 'ポイント5と例題5', 'ポイント4と例題4', 'ポイント4と例題6', 'ポイント7と例題8', 'ポイント8と例題9', 'ポイント9と例題10', 'ポイント11と例題12', 'ポイント11', 'ポイント10と例題11'][t]),
+    ['底辺と、それに垂直（∟ のしるし）な高さの組をさがそう。三角形は ÷ 2 をわすれずに。', '平行四辺形は 底辺 × 高さ。ななめの辺は高さではないよ。', '底辺をのばした点線と、頂点からの点線が高さ。底辺には点線の部分を入れないよ。', '高さは図形の外にあってもいい。点線が高さだよ。',
+     '平行な2つの辺が上底と下底。（上底 ＋ 下底）× 高さ ÷ 2。', '点線の2本が対角線。対角線 × 対角線 ÷ 2。', 'まん中の対角線で、上と下の2つの三角形に分けよう。どちらも底辺は対角線。', '底辺 × 高さ ÷ 2 ＝ 面積 だから、高さ ＝ 面積 × 2 ÷ 底辺。', '底辺 × 高さ ＝ 面積 だから、底辺 ＝ 面積 ÷ 高さ。', '高さが何倍になったか見よう。面積も同じだけ何倍になるよ。'][t]];
+}
 function genMath(k) {
   if (k === 'yaku') { const [n, d] = properFr(9), m = ri(2, 6); return {k, n: n * m, d: d * m}; }
   if (k === 'tsu') { const [a, b] = frPair(48); return {k, a, b}; }
@@ -1704,6 +1795,7 @@ function genMath(k) {
   }
   if (k === 'en') return {k, t: ri(0, 5), d: ri(2, 20)};
   if (k === 'graf') return genGraf();
+  if (k === 'men') return genMen();
   if (k === 'heikin') return genHeikin();
   if (k === 'tani') {
     const t = ri(0, 7);
@@ -1777,13 +1869,14 @@ function mathAns(p) {
     return {f:'dec', v: p.per10 * 100, unit:'kg'};
   }
   if (k === 'graf') return grafAns(p);
+  if (k === 'men') return menAns(p);
   if (k === 'heikin') return heikinAns(p);
   if (k === 'dmul') return {f:'dec', v: p.x * p.y * 10};
   if (k === 'ddiv') return {f:'dec', v: p.q * 100};
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'en', 'tani', 'graf', 'heikin'].includes(p.k);
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k);
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -1843,6 +1936,7 @@ function probH(p) {
     return `${p.area}m² の畑から、じゃがいもが ${p.area * p.per10 / 10}kg とれました。1m² あたり何kg とれましたか。`;
   }
   if (k === 'graf') return grafQ(p);
+  if (k === 'men') return menQ(p);
   if (k === 'heikin') return heikinQ(p);
   if (k === 'custom') return esc(p.q);
   if (p.t === 6) return `円の中心のまわりを ${p.g}° ずつ区切ると、正多角形はかけますか。かけるなら名前を、かけないならそのわけを書きましょう。`;
@@ -1915,12 +2009,13 @@ function explH(p) {
     return `1m² あたりにとれる量 ＝ とれた量 ÷ 面積。${p.area * p.per10 / 10} ÷ ${p.area} です。`;
   }
   if (k === 'graf') return grafExpl(p);
+  if (k === 'men') return menExpl(p);
   if (k === 'heikin') return heikinExpl(p);
   if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', men:'面積', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -1953,6 +2048,7 @@ function hintOf(p) {
        `A と B の1${it[1]}あたりのねだんを1行ずつ出してから、大きいほう − 小さいほう で差を出そう。`, `人口 ÷ 面積。万人は 0 を4つつけて「人」にしてから計算しよう。${frH(1, 10)}の位が 5 以上ならくり上げるよ。`, '「1Lあたり」なので、ガソリンの量でわろう。', '「1m² あたり」なので、面積でわろう。'][t]];
   }
   if (k === 'graf') return grafHint(p);
+  if (k === 'men') return menHint(p);
   if (k === 'heikin') return heikinHint(p);
   if (k === 'setsu') {
     const S7 = [['tsu', 1, '例題4', '通分して分母をそろえてから、分子をくらべよう。'], ['dec', 1, 'ポイント2と例題4', 'かける数が 1 より大きいか、小さいかを見よう。'], ['dec', 2, 'ポイント4と例題7', 'わる数が 1 より大きいか、小さいかを見よう。'],
@@ -2370,7 +2466,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-9" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版9（算数に「平均」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-10" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版10（算数に「面積」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
