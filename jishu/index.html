@@ -1426,11 +1426,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], haya:['速さ','速さ・道のり・時間、時速・分速・秒速のなおし方'], kawa:['変わり方','○と△の式・表・比例'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','fbun','kaku','tenkai','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','fbun','kaku','tenkai','haya','kawa','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai', 'haya', 'kawa'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -2455,6 +2455,161 @@ function fbHint(p) {
     '「〜の何倍」の「〜」がもとにする量。くらべる量 ÷ もとにする量 だよ。'][t];
   return [hLoc('fb', W[0], W[1]), H2];
 }
+/* ---------- 速さ（解説プリント23） ---------- */
+const hyN = x => decS(Math.round(x * 1000), 3);
+const HY_K = [{n: '時速', du: 'km', tu: '時間', who: ['自動車', 'バス', 'トラック']}, {n: '分速', du: 'm', tu: '分', who: ['歩く人', '自転車', 'ランナー']}, {n: '秒速', du: 'm', tu: '秒', who: ['走る人', 'ツバメ', 'エレベーター']}, {n: '分速', du: 'km', tu: '分', who: ['電車', '新幹線']}];
+const HY_A = ['バス', '電車', '自動車'], HY_B = ['チーター', 'ウマ', 'ダチョウ', 'ツバメ'];
+function hySp(s) {
+  if (s === 0) return ri(8, 90) + (Math.random() < 0.25 ? 0.5 : 0);
+  if (s === 1) return Math.random() < 0.7 ? ri(45, 95) : ri(15, 30) * 10;
+  if (s === 2) return ri(3, 15) + (Math.random() < 0.25 ? 0.5 : 0);
+  return pick([0.8, 1.2, 1.5, 2, 2.5, 3, 4.5]);
+}
+const hyTm = s => s === 0 ? ri(2, 6) : s === 2 ? ri(4, 40) : ri(3, 30);
+function genHaya() {
+  const k = 'haya', t = ri(0, 9);
+  if (t <= 2) { const s = t === 1 ? ri(0, 3) : ri(0, 2), v = hySp(s); return {k, t, s, w: s === 1 ? (v >= 150 ? ri(1, 2) : 0) : ri(0, HY_K[s].who.length - 1), v, m: hyTm(s)}; }
+  if (t === 3) {
+    const s = ri(0, 1); let v, T;
+    do { v = s === 0 ? ri(4, 30) : ri(45, 90); T = s === 0 ? ri(20, 400) : ri(8, 40); } while ((v * T) % 100 !== 0 || v * T < 500);
+    return {k, t, s, v, m: T};
+  }
+  if (t === 4) { const s = ri(0, 1); return {k, t, s, x: s === 0 ? ri(1, 30) * 3 : ri(1, 12) * 9}; }
+  if (t === 5) { const s = ri(0, 1); return {k, t, s, x: ri(2, 30) + (s === 1 && Math.random() < 0.3 ? 0.5 : 0)}; }
+  if (t === 6) { const s = ri(0, 2); return {k, t, s, x: s === 0 ? ri(4, 30) * 50 : s === 1 ? pick([0.8, 1.2, 1.5, 2, 2.5, 3, 4.5]) : ri(3, 30) * 30}; }
+  if (t === 7) { const q = ri(2, 6); let y; do y = q * 5 + pick([-3, -2, -1, 1, 2, 3]); while (y < 5); return {k, t, ca: ri(0, HY_A.length - 1), cb: ri(0, HY_B.length - 1), x: q * 18, y}; }
+  if (t === 8) { const h = ri(7, 8), mi = ri(0, 55), d = ri(8, 30); return {k, t, h, mi, d, v: ri(55, 85)}; }
+  let v, M; do { v = pick([30, 36, 40, 45, 48, 50, 54, 60, 72, 80]); M = ri(3, 40) * 5; } while ((v * M) % 6 !== 0 || M % 60 === 0);
+  return {k, t, v, m: M};
+}
+const hyT = p => { const e = 60 * p.h + p.mi + p.d; return [`午前${p.h}時${p.mi}分`, `午前${Math.floor(e / 60)}時${e % 60}分`]; };
+function hyAns(p) {
+  const t = p.t, K = HY_K[p.s || 0];
+  if (t === 0) return {f: 'dec', v: Math.round(p.v * 1000), pre: K.n, unit: K.du};
+  if (t === 1) return {f: 'dec', v: Math.round(p.v * p.m * 1000), unit: K.du};
+  if (t === 2 || t === 3) return {f: 'dec', v: p.m * 1000, unit: t === 3 ? (p.s === 0 ? '秒' : '分') : K.tu};
+  if (t === 4) return {f: 'dec', v: Math.round(p.x * 1000 * 1000 / (p.s === 0 ? 60 : 3600)), pre: p.s === 0 ? '分速' : '秒速', unit: 'm'};
+  if (t === 5) return p.s === 0 ? {f: 'dec', v: Math.round(p.x * 3600), pre: '時速', unit: 'km'} : {f: 'dec', v: Math.round(p.x * 60 * 1000), pre: '分速', unit: 'm'};
+  if (t === 6) return p.s === 0 ? {f: 'dec', v: Math.round(p.x * 60), pre: '時速', unit: 'km'} : p.s === 1 ? {f: 'dec', v: Math.round(p.x * 60 * 1000), pre: '時速', unit: 'km'} : {f: 'dec', v: Math.round(p.x / 60 * 1000), pre: '秒速', unit: 'm'};
+  if (t === 7) { const a = p.x * 1000 / 3600; return {f: 'dec', v: Math.round(Math.max(a, p.y) * 1000), pre: '秒速', unit: 'm', lab: (a > p.y ? HY_A[p.ca] : HY_B[p.cb]) + 'が速い'}; }
+  if (t === 8) return {f: 'dec', v: p.v * p.d * 1000, unit: 'm'};
+  return {f: 'dec', v: p.m * 1000, unit: '分'};
+}
+function hyQ(p) {
+  const t = p.t, K = HY_K[p.s || 0];
+  if (t === 0) return `${hyN(p.v * p.m)}${K.du} を ${p.m}${K.tu}で進んだ${K.who[p.w]}の${K.n}を求めましょう。`;
+  if (t === 1) return `${K.n} ${hyN(p.v)}${K.du} の${K.who[p.w]}が、${p.m}${K.tu}に進む道のりは何${K.du}ですか。`;
+  if (t === 2) return `${K.n} ${hyN(p.v)}${K.du} の${K.who[p.w]}が、${hyN(p.v * p.m)}${K.du} 進むのに何${K.tu === '時間' ? '時間' : K.tu}かかりますか。`;
+  if (t === 3) return p.s === 0 ? `秒速 ${p.v}m で走る自転車が、${hyN(p.v * p.m / 1000)}km 進むのに何秒かかりますか。` : `分速 ${p.v}m で歩く人が、${hyN(p.v * p.m / 1000)}km 歩くのに何分かかりますか。`;
+  if (t === 4) return `時速 ${p.x}km は、${p.s === 0 ? '分速' : '秒速'}何m ですか。`;
+  if (t === 5) return p.s === 0 ? `秒速 ${hyN(p.x)}m は、時速何km ですか。` : `秒速 ${hyN(p.x)}m は、分速何m ですか。`;
+  if (t === 6) return p.s === 0 ? `分速 ${p.x}m は、時速何km ですか。` : p.s === 1 ? `分速 ${hyN(p.x)}km の電車は、時速何km ですか。` : `分速 ${p.x}m は、秒速何m ですか。`;
+  if (t === 7) return `時速 ${p.x}km で走る${HY_A[p.ca]}と、秒速 ${p.y}m で走る${HY_B[p.cb]}では、どちらが速いですか。<br><small class="hint">速いほうの速さを、秒速何m かで入れよう。どちらが速いかは、答えの画面でたしかめよう</small>`;
+  if (t === 8) { const [a, b] = hyT(p); return `${a}に家を出て、分速 ${p.v}m で歩いたら、${b}に学校に着きました。家から学校までは何m ですか。`; }
+  return `時速 ${p.v}km の自動車が、${hyN(p.v * p.m / 60)}km 進むのに何分かかりますか。`;
+}
+function hyExpl(p) {
+  const t = p.t, K = HY_K[p.s || 0], A = hyAns(p);
+  if (t === 0) return `速さ ＝ 道のり ÷ 時間。${hyN(p.v * p.m)} ÷ ${p.m} ＝ ${hyN(p.v)}`;
+  if (t === 1) return `道のり ＝ 速さ × 時間。${hyN(p.v)} × ${p.m} ＝ ${hyN(p.v * p.m)}`;
+  if (t === 2) return `時間 ＝ 道のり ÷ 速さ。${hyN(p.v * p.m)} ÷ ${hyN(p.v)} ＝ ${p.m}`;
+  if (t === 3) return `単位をそろえる。${hyN(p.v * p.m / 1000)}km ＝ ${p.v * p.m}m。${p.v * p.m} ÷ ${p.v} ＝ ${p.m}`;
+  if (t === 4) return p.s === 0 ? `${p.x}km ＝ ${p.x * 1000}m。1時間 ＝ 60分なので、${p.x * 1000} ÷ 60 ＝ ${decS(A.v, 3)}` : `${p.x}km ＝ ${p.x * 1000}m。1時間 ＝ 3600秒なので、${p.x * 1000} ÷ 3600 ＝ ${decS(A.v, 3)}`;
+  if (t === 5) return p.s === 0 ? `1時間 ＝ 3600秒。${hyN(p.x)} × 3600 ＝ ${hyN(p.x * 3600)}（m）＝ ${decS(A.v, 3)}km` : `1分 ＝ 60秒。${hyN(p.x)} × 60 ＝ ${decS(A.v, 3)}`;
+  if (t === 6) return p.s === 0 ? `1時間 ＝ 60分。${p.x} × 60 ＝ ${p.x * 60}（m）＝ ${decS(A.v, 3)}km` : p.s === 1 ? `1時間 ＝ 60分。${hyN(p.x)} × 60 ＝ ${decS(A.v, 3)}` : `1分 ＝ 60秒。${p.x} ÷ 60 ＝ ${decS(A.v, 3)}`;
+  if (t === 7) { const a = p.x * 1000 / 3600; return `${HY_A[p.ca]}を秒速になおす。${p.x * 1000} ÷ 3600 ＝ ${hyN(a)}（秒速 ${hyN(a)}m）。${hyN(a)}m と ${p.y}m をくらべて、${a > p.y ? HY_A[p.ca] : HY_B[p.cb]}のほうが速い。`; }
+  if (t === 8) { const [a, b] = hyT(p); return `まず時間を出す。${b} − ${a} ＝ ${p.d}分。道のり ＝ 速さ × 時間。${p.v} × ${p.d} ＝ ${p.v * p.d}`; }
+  const h = p.m / 60, d = hyN(p.v * h); return Number.isInteger(p.m / 6) && p.m % 30 === 0 ? `時間 ＝ 道のり ÷ 速さ。${d} ÷ ${p.v} ＝ ${hyN(h)}（時間）。${hyN(h)} × 60 ＝ ${p.m}（分）` : `時間 ＝ 道のり ÷ 速さ。分で答えるので × 60 もする。${d} ÷ ${p.v} × 60 は、先に × 60 すると計算しやすい。${d} × 60 ＝ ${hyN(p.v * h * 60)}、${hyN(p.v * h * 60)} ÷ ${p.v} ＝ ${p.m}（分）`;
+}
+function hyHint(p) {
+  const t = p.t, s = p.s || 0;
+  const W = [[1, ['ポイント2と例題2', 'ポイント2と例題3', 'ポイント2と例題4'][s]], [2, s === 3 ? 'ポイント3と例題6' : 'ポイント3と例題5'], [2, 'ポイント4と例題8'], [2, 'ポイント4と例題9'], [3, 'ポイント6と例題10'], [3, 'ポイント6と例題11'], [3, 'ポイント6と例題12'], [3, 'ポイント7と例題13'], [2, '例題7'], [2, 'ポイント4と例題8']][t];
+  const H2 = [
+    '速さ ＝ 道のり ÷ 時間。答えには「時速・分速・秒速」をつけよう。',
+    '道のり ＝ 速さ × 時間。「1つ分（1時間・1分・1秒）に進む道のり」の何こ分かな。',
+    '時間 ＝ 道のり ÷ 速さ。道のりは、1つ分に進む道のりの何こ分かな。',
+    'km と m がまざっているよ。1km ＝ 1000m で、m にそろえてから、道のり ÷ 速さ。',
+    `まず ${p.x || ''}km を m になおそう。1時間 ＝ ${s === 0 ? '60分' : '3600秒'} だから、÷ ${s === 0 ? 60 : 3600}。`,
+    s === 0 ? '1時間 ＝ 3600秒。1秒に進む道のりの 3600こ分が、1時間に進む道のり。さいごに m を km に。' : '1分 ＝ 60秒。1秒に進む道のりの 60こ分。',
+    s === 2 ? '1分 ＝ 60秒。1分に進む道のりを 60 でわる。' : '1時間 ＝ 60分。1分に進む道のりの 60こ分。m なら、さいごに km になおそう。',
+    '単位のちがう速さは、そろえてからくらべる。時速を秒速になおそう（m にして ÷ 3600）。',
+    '出た時こくと着いた時こくから、何分歩いたかを先に出そう。そのあと、速さ × 時間。',
+    '道のり ÷ 速さ で何時間かがわかる。分で答えるので × 60 もする。わり切れないときは、先に道のりに × 60 してからわろう。'][t];
+  return [hLoc('haya', W[0], W[1]), H2];
+}
+/* ---------- 変わり方（解説プリント24） ---------- */
+const KW_P = [['1本 A円のえんぴつを○本買ったときの代金は△円です。', '円', '本', a => ri(3, 15) * 10], ['分速 Am で○分歩いた道のりは△m です。', 'm', '分', a => ri(11, 18) * 5], ['1m の重さが Ag のはり金○m の重さは△g です。', 'g', 'm', a => ri(1, 10) * 5], ['1辺が○cm の正方形のまわりの長さは△cm です。', 'cm', 'cm', a => 4], ['1辺が○cm の正三角形のまわりの長さは△cm です。', 'cm', 'cm', a => 3]];
+const KW_L = [['1こ A円のパンを○こ買って、B円のかごに入れてもらいます。代金は△円です。', 'こ'], ['1こ A円のあめを○こと、B円のジュースを1本買います。代金は△円です。', 'こ'], ['1さつ A円のノートを○さつと、B円のペンを1本買います。代金は△円です。', 'さつ']];
+const kwTab = (xs, ys) => `<div style="overflow-x:auto"><table class="gtab"><tr><th>○</th>${xs.map(x => `<td>${x}</td>`).join('')}<td>…</td></tr><tr><th>△</th>${ys.map(y => `<td>${y}</td>`).join('')}<td>…</td></tr></table></div>`;
+function genKawa() {
+  const k = 'kawa', t = ri(0, 9);
+  if (t === 0) { const s = ri(0, 1), S = ri(10, 30); return {k, t, s, S, x: ri(1, S - 1)}; }
+  if (t === 1) { const s = ri(0, 1), d = ri(2, 9); return {k, t, s, d, x: s === 0 ? ri(1, 12) : ri(d + 1, d + 14)}; }
+  if (t === 2 || t === 4) { const c = ri(0, KW_P.length - 1); return {k, t, c, ca: KW_P[c][3](), x: ri(2, 15)}; }
+  if (t === 3 || t === 5) { const c = ri(0, KW_L.length - 1); return {k, t, c, ca: ri(5, 15) * 10, cb: pick([100, 120, 150, 200, 250, 300]), x: ri(2, 9)}; }
+  if (t === 6) return {k, t, ca: ri(2, 7), cb: ri(1, 9), x: ri(6, 15)};
+  if (t === 7) { let x, m; do { x = ri(2, 6); m = ri(2, 5); } while (x * m > 25); return {k, t, ca: ri(2, 9), x, m}; }
+  if (t === 8) { const s = ri(0, 1); let b, x; do { b = ri(3, 12); x = ri(2, 12); } while (s === 1 && (b * x) % 2); return {k, t, s, cb: b, x}; }
+  const s = ri(0, 1), L = s === 0 ? ri(15, 40) : pick([500, 1000, 1000, 2000]);
+  return {k, t, s, L, x: s === 0 ? ri(2, L - 2) + (Math.random() < 0.3 ? 0.5 : 0) : ri(1, L / 10 - 1) * 10};
+}
+const kwP = p => KW_P[p.c][0].replace('A', p.ca);
+const kwL = p => KW_L[p.c][0].replace('A', p.ca).replace('B', p.cb);
+function kwAns(p) {
+  const t = p.t;
+  if (t === 0) return {f: 'dec', v: (p.S - p.x) * 1000, unit: p.s === 0 ? 'こ' : 'cm'};
+  if (t === 1) return {f: 'dec', v: (p.s === 0 ? p.x + p.d : p.x - p.d) * 1000, unit: 'さい'};
+  if (t === 2) return {f: 'dec', v: p.ca * p.x * 1000, unit: KW_P[p.c][1]};
+  if (t === 4) return {f: 'dec', v: p.x * 1000, unit: KW_P[p.c][2]};
+  if (t === 3) return {f: 'dec', v: (p.ca * p.x + p.cb) * 1000, unit: '円'};
+  if (t === 5) return {f: 'dec', v: p.x * 1000, unit: KW_L[p.c][1]};
+  if (t === 6) return {f: 'dec', v: (p.ca * p.x + p.cb) * 1000};
+  if (t === 7) return {f: 'dec', v: p.ca * p.x * p.m * 1000};
+  if (t === 8) return {f: 'dec', v: (p.s === 0 ? p.cb * p.x : p.cb * p.x / 2) * 1000, unit: 'cm²'};
+  return {f: 'dec', v: Math.round((p.L - p.x) * 1000), unit: p.s === 0 ? 'cm' : '円'};
+}
+function kwQ(p) {
+  const t = p.t;
+  if (t === 0) return p.s === 0 ? `${p.S}このあめを、姉と妹で分けます。姉が○こ、妹が△こもらいます。○が ${p.x} のとき、△はいくつですか。` : `まわりの長さが ${p.S * 2}cm の長方形で、たての長さを○cm、横の長さを△cm とします。○が ${p.x} のとき、△はいくつですか。`;
+  if (t === 1) return p.s === 0 ? `兄は、ゆうとさんより ${p.d}さい年上です。ゆうとさんが○さいのとき、兄は△さいです。○が ${p.x} のとき、△はいくつですか。` : `妹は、姉より ${p.d}さい年下です。姉が○さいのとき、妹は△さいです。○が ${p.x} のとき、△はいくつですか。`;
+  if (t === 2) return `${kwP(p)}○が ${p.x} のとき、△はいくつですか。`;
+  if (t === 4) return `${kwP(p)}△が ${p.ca * p.x} のとき、○はいくつですか。`;
+  if (t === 3) return `${kwL(p)}○が ${p.x} のとき、△はいくつですか。`;
+  if (t === 5) return `${kwL(p)}代金が ${p.ca * p.x + p.cb}円のとき、○はいくつですか。`;
+  if (t === 6) return `次の表で、○と△の関係のきまりを見つけて、○が ${p.x} のときの△を求めましょう。${kwTab([1, 2, 3, 4], [1, 2, 3, 4].map(x => p.ca * x + p.cb))}`;
+  if (t === 7) return `△は○に比例しています。○が ${p.x} のとき、△は ${p.ca * p.x} です。○が ${p.x * p.m} のとき、△はいくつですか。`;
+  if (t === 8) return p.s === 0 ? `底辺が ${p.cb}cm の平行四辺形で、高さを○cm、面積を△cm² とします。○が ${p.x} のとき、△はいくつですか。` : `底辺が ${p.cb}cm の三角形で、高さを○cm、面積を△cm² とします。○が ${p.x} のとき、△はいくつですか。`;
+  return p.s === 0 ? `${p.L}cm のテープから○cm 切り取ると、のこりは△cm です。○が ${hyN(p.x)} のとき、△はいくつですか。` : `${p.L}円持っていて、○円使うと、のこりは△円です。○が ${p.x} のとき、△はいくつですか。`;
+}
+function kwExpl(p) {
+  const t = p.t, A = decS(kwAns(p).v, 3);
+  if (t === 0) return `${p.s === 0 ? '姉の数 ＋ 妹の数' : 'たて ＋ 横（まわりの長さの半分）'} ＝ ${p.S} なので、○ ＋ △ ＝ ${p.S}。${p.S} − ${p.x} ＝ ${A}`;
+  if (t === 1) return p.s === 0 ? `ゆうとさんの年れい ＋ ${p.d} ＝ 兄の年れい。○ ＋ ${p.d} ＝ △。${p.x} ＋ ${p.d} ＝ ${A}` : `姉の年れい − ${p.d} ＝ 妹の年れい。○ − ${p.d} ＝ △。${p.x} − ${p.d} ＝ ${A}`;
+  if (t === 2) return `${p.ca} × ○ ＝ △（△は○に比例する）。${p.ca} × ${p.x} ＝ ${A}`;
+  if (t === 4) return `${p.ca} × ○ ＝ △ の△に ${p.ca * p.x} を入れる。${p.ca} × ○ ＝ ${p.ca * p.x}、○ ＝ ${p.ca * p.x} ÷ ${p.ca} ＝ ${A}`;
+  if (t === 3) return `${p.ca} × ○ ＋ ${p.cb} ＝ △。${p.ca} × ${p.x} ＋ ${p.cb} ＝ ${A}`;
+  if (t === 5) return `${p.ca} × ○ ＋ ${p.cb} ＝ ${p.ca * p.x + p.cb}。${p.ca} × ○ ＝ ${p.ca * p.x + p.cb} − ${p.cb} ＝ ${p.ca * p.x}、○ ＝ ${p.ca * p.x} ÷ ${p.ca} ＝ ${A}`;
+  if (t === 6) return `△は ${p.ca} ずつふえる → ○ × ${p.ca}。○ ＝ 1 のとき 1 × ${p.ca} ＝ ${p.ca}、△は ${p.ca + p.cb} なので ${p.cb} たす → ○ × ${p.ca} ＋ ${p.cb} ＝ △。${p.x} × ${p.ca} ＋ ${p.cb} ＝ ${A}`;
+  if (t === 7) return `○が ${p.x} から ${p.x * p.m} に（${p.m}倍に）なるので、△も ${p.m}倍。${p.ca * p.x} × ${p.m} ＝ ${A}`;
+  if (t === 8) return p.s === 0 ? `底辺 × 高さ ＝ 面積。${p.cb} × ○ ＝ △。${p.cb} × ${p.x} ＝ ${A}` : `底辺 × 高さ ÷ 2 ＝ 面積。${p.cb} × ○ ÷ 2 ＝ △。${p.cb} × ${p.x} ÷ 2 ＝ ${A}`;
+  return `${p.L} − ○ ＝ △。${p.L} − ${hyN(p.x)} ＝ ${A}`;
+}
+function kwHint(p) {
+  const t = p.t;
+  const W = [[1, 'ポイント1と例題1'], [1, 'ポイント2と例題2'], [2, 'ポイント4と例題4'], [3, 'ポイント6と例題8'], [3, 'ポイント7と例題9'], [3, 'ポイント7と例題10'], [3, 'ポイント8と例題11'], [2, 'ポイント4と例題4'], [2, '例題6'], [1, 'ポイント3と例題3']][t];
+  const H2 = [
+    p.s === 1 ? 'たて ＋ 横 は、まわりの長さの半分だよ。○ ＋ △ ＝ （きまった数）。' : '2人の数をたすと、いつも同じ。○ ＋ △ ＝ （きまった数）だよ。',
+    '2人の年れいの差は、いつも同じだよ。ことばの式をつくって、○に数を入れよう。',
+    'ことばの式（1つ分 × いくつ分 ＝ 全体）をつくって、○に数を入れよう。',
+    'ことばの式は「1このねだん × こ数 ＋ もう1つのねだん ＝ 代金」だよ。',
+    '式の△に数を入れて、□を求めるときと同じように考えよう。かけ算の答えがわかっているときは、わり算。',
+    'まず代金から、1つだけ買ったもの（ジュースやかごなど）の分をひこう。そのあと、1つ分のねだんでわる。',
+    '△がいくつずつふえるかを見よう。それが○にかける数。○ ＝ 1 のときとくらべて、たりない分をたす。',
+    '比例しているから、○が何倍になったかを見よう。△も同じだけ何倍にもなる。',
+    p.s === 1 ? '三角形の面積 ＝ 底辺 × 高さ ÷ 2。○が高さだよ。' : '平行四辺形の面積 ＝ 底辺 × 高さ。○が高さだよ。',
+    'はじめの量 − 使った（切り取った）量 ＝ のこり だよ。'][t];
+  return [hLoc('kawa', W[0], W[1]), H2];
+}
 function genMath(k) {
   if (k === 'yaku') { const [n, d] = properFr(9), m = ri(2, 6); return {k, n: n * m, d: d * m}; }
   if (k === 'tsu') { const [a, b] = frPair(48); return {k, a, b}; }
@@ -2502,6 +2657,8 @@ function genMath(k) {
   if (k === 'fbun') return genFbun();
   if (k === 'kaku') return genKaku();
   if (k === 'tenkai') return genTenkai();
+  if (k === 'haya') return genHaya();
+  if (k === 'kawa') return genKawa();
   if (k === 'tani') {
     const t = ri(0, 7);
     if (t === 0) { const m = pick([2, 4, 5, 8, 10]); let h; do h = ri(m + 1, m * 3); while (h % m === 0); return {k, t, m, h}; }
@@ -2582,12 +2739,14 @@ function mathAns(p) {
   if (k === 'fbun') return fbAns(p);
   if (k === 'kaku') return kakuAns(p);
   if (k === 'tenkai') return tenkaiAns(p);
+  if (k === 'haya') return hyAns(p);
+  if (k === 'kawa') return kwAns(p);
   if (k === 'dmul') return {f:'dec', v: p.x * p.y * 10};
   if (k === 'ddiv') return {f:'dec', v: p.q * 100};
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'kaku', 'tenkai'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'kaku', 'tenkai', 'haya', 'kawa'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -2655,6 +2814,8 @@ function probH(p) {
   if (k === 'fbun') return fbQ(p);
   if (k === 'kaku') return kakuQ(p);
   if (k === 'tenkai') return tenkaiQ(p);
+  if (k === 'haya') return hyQ(p);
+  if (k === 'kawa') return kwQ(p);
   if (k === 'custom') return esc(p.q);
   if (p.t === 6) return `円の中心のまわりを ${p.g}° ずつ区切ると、正多角形はかけますか。かけるなら名前を、かけないならそのわけを書きましょう。`;
   if (p.t === 7) return '正六角形は、円のまわりをコンパスで半径の長さずつ区切るとかけます。それはなぜですか。わけを書きましょう。';
@@ -2736,11 +2897,13 @@ function explH(p) {
   if (k === 'fbun') return fbExpl(p);
   if (k === 'kaku') return kakuExpl(p);
   if (k === 'tenkai') return tenkaiExpl(p);
+  if (k === 'haya') return hyExpl(p);
+  if (k === 'kawa') return kwExpl(p);
   if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', fb:'分数（わり算・小数・分数倍）', kaku:'角柱と円柱', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', fb:'分数（わり算・小数・分数倍）', haya:'速さ', kawa:'変わり方', kaku:'角柱と円柱', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -2781,6 +2944,8 @@ function hintOf(p) {
   if (k === 'fbun') return fbHint(p);
   if (k === 'kaku') return kakuHint(p);
   if (k === 'tenkai') return tenkaiHint(p);
+  if (k === 'haya') return hyHint(p);
+  if (k === 'kawa') return kwHint(p);
   if (k === 'setsu') {
     const S7 = [['tsu', 1, '例題4', '通分して分母をそろえてから、分子をくらべよう。'], ['dec', 1, 'ポイント2と例題4', 'かける数が 1 より大きいか、小さいかを見よう。'], ['dec', 2, 'ポイント4と例題7', 'わる数が 1 より大きいか、小さいかを見よう。'],
       ['yaku', 1, 'ポイント4と例題4', '分母と分子を、1 より大きい同じ数でわれるか、2、3、5、7…でためそう。'], ['tsu', 1, 'ポイント2と例題3', p.a ? `${p.a[1]} と ${p.b[1]} の最小公倍数を考えよう。` : ''], ['bun', 1, 'ポイント3と例題5', '平均 ＝ 合計 ÷ 個数 だよ。'],
@@ -3215,7 +3380,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-15" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版15（算数に「角柱と円柱」と「展開図をかく」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-16" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版16（算数に「速さ」「変わり方」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
