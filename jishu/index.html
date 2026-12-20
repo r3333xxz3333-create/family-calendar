@@ -131,6 +131,20 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .fr i{font-style:normal;padding:0 .2em}
 .fr i:first-child{border-bottom:2px solid currentColor}
 .q.sm{font-size:20px}
+.kgttl{font:700 22px "Klee One",serif;margin:8px 0}
+.kgtext{font:500 19px/2 "Klee One",serif;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+.kgtext p{margin:0;text-indent:1em}
+.kgtext mark{background:var(--hl);color:var(--hlink);border-radius:3px}
+.kgtext.tap span{cursor:pointer;border-radius:3px;padding:2px 0}
+.kgtext.tap span.on{background:var(--hl);color:var(--hlink)}
+.kgq{margin-top:14px}
+.kgc{display:grid;gap:8px;margin:10px 0}
+.kgc .btn{text-align:left;font:600 19px/1.5 "Klee One",serif;min-height:52px}
+.kgc .btn:disabled{opacity:1}
+.kgc .btn.ok{border-color:var(--red);color:var(--red)}
+.kgc .btn.ng{border-color:var(--sub);color:var(--sub);text-decoration:line-through}
+.kgc .btn.dim{opacity:.45}
+.kgpick{font:600 19px "Klee One",serif;text-align:center;margin:10px 0}
 .ansrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:12px 0;font:600 26px "Klee One",serif}
 .fb{min-width:64px;min-height:52px;padding:4px 8px;border:2px solid var(--line);border-radius:10px;background:var(--bg);font:600 28px "Klee One",serif;cursor:pointer}
 .fb.w{min-width:150px}
@@ -244,6 +258,11 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <div data-tab="k">
    <h2>国語 <small>漢字の出し直し</small></h2>
    <div id="rev-k"></div>
+   <section id="kwrsec" hidden><h2>ことばの出し直し</h2><div id="rev-w"></div></section>
+   <h2>読解 <small id="kgdsub"></small></h2>
+   <div id="kgd"></div>
+   <h2>ことば <small>1日3問</small></h2>
+   <div id="kgw"></div>
   </div>
   <div data-tab="e">
    <h2>英語 <small>英単語の出し直しと発音れんしゅう</small></h2>
@@ -287,6 +306,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
    <div id="offday"></div>
    <h2>算数の記録 <small>この1週間</small></h2>
    <div id="mathlog"></div>
+   <h2>国語の記録 <small>この1週間（読解とことば）</small></h2>
+   <div id="kglog"></div>
    <h2>よくまちがえるもの</h2>
    <div id="weak"></div>
    <h2>覚える字・出し直し中のことば</h2>
@@ -755,7 +776,7 @@ function paintMinis(root) {
  4. 週末テストは土曜から。それより前には出ない。まちがえた字は、つぎの月曜から出し直しにもどる。 */
 const mathBase = () => { const s = mathSet(); return s.kinds.length ? s.n : 0; };
 const prDone = qd => prints().filter(x => day(qd).prints && day(qd).prints[x]).length;
-const quotaDone = qd => isOff(qd) || prDone(qd) >= prints().length && dailyDone(qd).length >= mathBase() && learnLeft(qd).length === 0;
+const quotaDone = qd => isOff(qd) || prDone(qd) >= prints().length && dailyDone(qd).length >= mathBase() && learnLeft(qd).length === 0 && kgDoneQ(qd);
 const aheadLim = () => { const t = today(), a = day(t).ahead; return a && a > t && a <= friOf(t) ? a : t; };
 function activeQ() {
   const t = today(); if (isRest(t)) return null;
@@ -830,7 +851,7 @@ function renderQuota() {
   }
   if (isOff(t)) { const nx = nextStudy(t); box.innerHTML = `<div class="card quota fin"><b>きょうは お休みの日</b><br>おうちの人が「勉強しない日」にしました。ノルマも出し直しもありません。<br><span class="hint">きょうの分は、つぎの勉強の日（${esc(jd(nx))}）に出ます。</span></div>`; return; }
   const q = curQ(), act = activeQ(), nx = nextAhead(), base = mathBase(), dueN = dueList().length, fri = friOf(t);
-  const line = qd => { const lf = learnFor(qd); return `${lf.length ? `覚える字 ${lf.length - learnLeft(qd).length}/${lf.length}　` : ''}プリント ${prDone(qd)}/${prints().length}${base ? `　算数 ${Math.min(dailyDone(qd).length, base)}/${base}` : ''}`; };
+  const line = qd => { const lf = learnFor(qd); return `${lf.length ? `覚える字 ${lf.length - learnLeft(qd).length}/${lf.length}　` : ''}プリント ${prDone(qd)}/${prints().length}${base ? `　算数 ${Math.min(dailyDone(qd).length, base)}/${base}` : ''}${kgN(qd) ? `　国語 ${kgN(qd) - kgLeft(qd)}/${kgN(qd)}` : ''}`; };
   let html;
   if (act && act !== t) html = `<b>${esc(jd(act))}の分を、先にやっています</b><br>${line(act)}`;
   else if (act) html = `<b>きょうのノルマ</b><br>${line(t)}${dueN ? `　出し直し のこり ${dueN}` : ''}`;
@@ -937,6 +958,7 @@ function setTab(v) {
 function tabLeft(v) {
   const t = today(), qd = isRest(t) ? null : activeQ() || aheadLim();
   if (v === 'm') { const act = activeQ(); return dueList().filter(i => i.type === 'm').length + (act ? Math.max(0, mathBase() - dailyDone(act).length) : 0); }
+  if (v === 'k') return dueList().filter(i => i.type === 'k' || i.type === 'w').length + (qd ? learnLeft(qd).filter(i => i.type === 'k').length + kgLeft(qd) : 0) + wtLeft().filter(i => i.type === 'k').length;
   return dueList().filter(i => i.type === v).length + (qd ? learnLeft(qd).filter(i => i.type === v).length : 0) + wtLeft().filter(i => i.type === v).length;
 }
 function renderTabs() {
@@ -1362,6 +1384,7 @@ function renderOya() {
   const W = waiting();
   $('#gcount').textContent = W.length ? W.length + ' こ' : '';
   $('#grade').innerHTML = W.length ? W.map(a => {
+    if (a.mode === 'kd' || a.mode === 'kw' || a.mode === 'kwr') return kgGradeH(a);
     const it = S.items[a.item]; if (!it) return '';
     if (it.type === 'm') return `<div class="g1"><div class="row"><span class="tag">算数・${esc(mkName(it))}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'daily' ? 'ノルマの算数' : a.mode === 'extra' ? 'おまけの算数' : esc(STAGE[Math.min(a.st, 2)])}</span>${hintTagH(a)}</div><p class="q">${a.p ? probH(a.p) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, a.pk || 'w')}</span><p class="note">答えの例：${a.p ? ansH(a.p) : ''}</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
     const ke = it.type === 'e';
@@ -1371,12 +1394,12 @@ function renderOya() {
   W.forEach(a => { const it = S.items[a.item]; if (it && it.type === 'k') soFetch(it.a); });
 
   const t = today(), d = day(t), p = prints();
-  const ta = answers().filter(a => a.d === t && !['daily', 'extra', 'wk', 'learn'].includes(a.mode));
+  const ta = answers().filter(a => a.d === t && !['daily', 'extra', 'wk', 'learn', 'kd', 'kw'].includes(a.mode) && !(a.mode === 'kwr' && a.part === 'k'));
   const mset = mathSet(), tm = answers().filter(a => a.d === t && (a.mode === 'daily' || a.mode === 'extra'));
   const aheadTxt = !isWE(t) && day(t).ahead && day(t).ahead > t ? `<p class="hint">${esc(jd(day(t).ahead))}の分まで先にやっています。</p>` : '';
   const hiN = answers().filter(a => a.d === t && a.type === 'm' && a.hint).length, enW = enWordsOn(t);
   const okN = ta.filter(a => resultOf(a) === 'ok').length, ngN = ta.filter(a => resultOf(a) === 'ng').length, wN = ta.filter(a => !resultOf(a)).length;
-  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : isOff(t) ? 'きょうは「勉強しない日」です。ノルマ・覚える字・出し直しは出ていません。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueList().length}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${hiN ? `<p>ヒントを見た算数：${hiN} 問（下の「算数の記録」に印があります）</p>` : ''}${enW.length ? `<p>英単語の発音チェック：${enW.filter(i => pronOf(t, i.id)).length} / ${enW.length} 語<br><span class="hint en">${enW.map(i => `<span style="margin-right:12px;white-space:nowrap">${pronOf(t, i.id) ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(i.a)}${pvOf(t, i.id) ? '（' + esc(pvTxt(pvOf(t, i.id))) + '）' : ''}</span>`).join('')}</span></p>` : ''}${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
+  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : isOff(t) ? 'きょうは「勉強しない日」です。ノルマ・覚える字・出し直しは出ていません。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueList().length}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${(() => { const ks = kgSetFor(t); if (!ks) return ''; const n = 3 + ks.w.length, l = kgLeft(t); const kc = answers().filter(a => a.mode === 'kw' && a.set === ks.id && a.part === 'c'); return `<p>国語（読解とことば）：${n - l} / ${n} 問${kc.length ? `　ことばの選ぶ問題 ○ ${kc.filter(a => a.auto === 'ok').length} / ${kc.length}` : ''}<br><span class="hint">読解「${esc(ks.d.title)}」</span></p>`; })()}${hiN ? `<p>ヒントを見た算数：${hiN} 問（下の「算数の記録」に印があります）</p>` : ''}${enW.length ? `<p>英単語の発音チェック：${enW.filter(i => pronOf(t, i.id)).length} / ${enW.length} 語<br><span class="hint en">${enW.map(i => `<span style="margin-right:12px;white-space:nowrap">${pronOf(t, i.id) ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(i.a)}${pvOf(t, i.id) ? '（' + esc(pvTxt(pvOf(t, i.id))) + '）' : ''}</span>`).join('')}</span></p>` : ''}${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
 
   {
     const wm = monOf(t), sat = addDays(wm, 5), its = wtItems(wm), dn = wtDone(wm), byItem = {};
@@ -1392,19 +1415,20 @@ function renderOya() {
   const wmon = monOf(t);
   for (let i = 0; i < 7; i++) {
     const dd = addDays(wmon, i), dy = day(dd), we = i >= 5;
-    const as = answers().filter(a => a.d === dd && !['daily', 'extra', 'wk', 'learn'].includes(a.mode));
+    const as = answers().filter(a => a.d === dd && !['daily', 'extra', 'wk', 'learn', 'kd', 'kw'].includes(a.mode) && !(a.mode === 'kwr' && a.part === 'k'));
     const mm = dailyDone(dd), wt = answers().filter(a => a.d === dd && a.mode === 'wk');
     const o = as.filter(a => resultOf(a) === 'ok').length, x = as.filter(a => resultOf(a) === 'ng').length, w = as.filter(a => !resultOf(a)).length;
     const pd = prDone(dd), early = p.some(q => typeof (dy.prints || {})[q] === 'string' && dy.prints[q] < dd) || mm.some(a => a.d < dd);
     const fut = dd > t;
-    const quota = we ? (wt.length ? `テスト ${wt.length}こ` : '－') : isOff(dd) ? '<span class="tag g" style="font-size:13px;padding:0 8px">お休み</span>' : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
+    const quota = we ? (wt.length ? `テスト ${wt.length}こ` : '－') : isOff(dd) ? '<span class="tag g" style="font-size:13px;padding:0 8px">お休み</span>' : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${(() => { const ks = kgSetFor(dd); if (!ks) return ''; const n = 3 + ks.w.length, l = kgLeft(dd); return l ? `　国語${n - l}/${n}` : '　国語○'; })()}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
     rows += `<tr${fut ? ' style="opacity:.6"' : ''}><td>${esc(jd(dd))}</td><td>${fut && !early && !pd && !mm.length && !isOff(dd) ? '－' : quota}</td><td>${as.length ? `○${o} ×${x}${w ? ' 待' + w : ''}` : '－'}</td><td>${(() => { const ew = enWordsOn(dd); return ew.length ? ew.filter(i => pronOf(dd, i.id)).length + '/' + ew.length : '－'; })()}</td><td>${dy.stamp ? '<span style="color:var(--red)">花</span>' : ''}</td></tr>`;
   }
   renderPvTab();
   const late = items().filter(i => i.status === 'active' && i.due && i.due < t && nextStudy(i.due) < t);
-  $('#week').innerHTML = `<table><thead><tr><th>日</th><th>ノルマ（プリント・算数）</th><th>出し直し</th><th>発音</th><th>確認</th></tr></thead><tbody>${rows}</tbody></table>` + (late.length ? `<p class="note">予定の日を過ぎた出し直しが ${late.length} こあります：${late.map(i => esc(i.a)).join('、')}</p>` : '');
+  $('#week').innerHTML = `<table><thead><tr><th>日</th><th>ノルマ（プリント・算数・国語）</th><th>出し直し</th><th>発音</th><th>確認</th></tr></thead><tbody>${rows}</tbody></table>` + (late.length ? `<p class="note">予定の日を過ぎた出し直しが ${late.length} こあります：${late.map(i => esc(i.a)).join('、')}</p>` : '');
 
   renderWunit();
+  { const kl = $('#kglog'); if (kl) kl.innerHTML = kgLogH(); }
   renderOff();
   const ml = answers().filter(a => a.type === 'm' && a.p && a.d >= addDays(t, -6)).sort((x, y) => x.t < y.t ? 1 : -1).slice(0, 40);
   $('#mathlog').innerHTML = ml.length ? `<div class="list">${ml.map(a => { const r = resultOf(a); return `<div class="it"><span class="m" style="flex:none">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'daily' || a.mode === 'extra' ? 'g' : ''}">${a.mode === 'daily' ? (a.qd && a.qd !== a.d ? jd(a.qd) + 'の分' : 'ノルマ') : a.mode === 'extra' ? 'おまけ' : '出し直し'}</span>${hintTagH(a)}<span class="mq">${probH(a.p)}</span><span>${a.res ? 'こたえ ' + resH(a.p, a.res) : '手書き'}</span><b style="color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : r === 'ng' ? '×' : '採点待ち'}</b>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}${a.strokes && a.res ? `<details><summary>メモを見る</summary><span class="big-mini" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || 'm')}</span></details>` : ''}</div>`; }).join('')}</div>` : '<p class="hint">まだありません。</p>';
@@ -3777,6 +3801,295 @@ function toTop(sel) {
   window.scrollTo({top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
+/* ---------- 国語：読解とことば（kokugo.json） ----------
+ 1. kokugo.json の sets を上から順に、1勉強日に1つ出す（日付ではなく、やった順。休んだ日の分はとばさず、つぎの日に出る）。
+    その日（qd）にもう答えがあればその set、なければ「これまでに使った set のつぎ」。先取りの日も同じ。
+ 2. 1日分＝読解（文章1つに3問：選ぶ・タップでぬき出す・一文でまとめる）＋ことば3問。KG_START の日からノルマに入る。
+ 3. 選ぶ・ぬき出しは自動で○×。まとめの一文と、反対語の漢字は手書きで、おうちの人が○×。
+ 4. ことばをまちがえたら（選びまちがい・反対語の漢字が×）、items に type 'w' のことばを作り、出し直し（翌日・3日後・1週間後）に入れる。
+ 5. 答えの記録（answers）：読解 mode 'kd'、ことば mode 'kw'（毎日）・'kwr'（出し直し）。ことばの part 'c'＝選んだ答え、'k'＝反対語の漢字。
+ kokugo.json は公開のリポジトリにあるので、中身は問題だけ（名前・学校・点数は書かない）。ch[0] が正しい答えで、ならびはアプリが変える。 */
+const KG_URL = 'kokugo.json', KG_START = '2026-12-21';
+let KG = null;
+async function loadKG() {
+  try {
+    const r = await fetch(KG_URL + '?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
+    const j = await r.json(), sets = (j && Array.isArray(j.sets) ? j.sets : []).filter(s => s && s.id && s.d && Array.isArray(s.d.q) && s.d.q.length === 3 && Array.isArray(s.w));
+    const byW = {}, byS = {};
+    sets.forEach((s, n) => { s.n = n; byS[s.id] = s; s.w.forEach(w => { byW[w.id] = w; }); });
+    KG = {sets, byW, byS};
+  } catch (e) {}
+}
+const kgHash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+function kgOrder(key, n) { // 選たくしのならび（毎回同じ）。o[表示の位置] = もとの番号
+  const o = [...Array(n).keys()]; let h = kgHash(key);
+  for (let i = n - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; const j = h % (i + 1); [o[i], o[j]] = [o[j], o[i]]; }
+  return o;
+}
+const kgAns = () => answers().filter(a => a.mode === 'kd' || a.mode === 'kw');
+function kgSetFor(qd) {
+  if (!KG || !qd || qd < KG_START || isRest(qd)) return null;
+  const A = kgAns(), mine = A.find(a => a.qd === qd);
+  if (mine) return KG.byS[mine.set] || null;
+  if (qd < today()) return null;
+  // まだ答えのない日：これまでに使ったいちばん後ろの set のつぎ（先取りした日・きょうより前の日は使い済み）
+  let mx = -1; A.forEach(a => { const s = KG.byS[a.set]; if (s && s.n > mx && a.qd !== qd) mx = s.n; });
+  // きょうより後の日（先取り）は、きょうの分の set のつぎ
+  if (qd > today()) { let x = prevStudy(qd), g = 0; while (x >= today() && g++ < 10) { const s = kgSetFor(x); if (s && s.n > mx) mx = s.n; x = prevStudy(x); } }
+  return KG.sets[mx + 1] || null;
+}
+const kdAns = (set, qi) => answers().find(a => a.mode === 'kd' && a.set === set.id && a.qi === qi);
+function kwDone(set, i) { // そのことばの問題が おわったか
+  const w = set.w[i]; if (!w) return true;
+  const as = answers().filter(a => a.mode === 'kw' && a.set === set.id && a.wid === w.id);
+  const c = as.find(a => a.part === 'c'); if (!c) return false;
+  return w.t !== 'han' || c.auto !== 'ok' || as.some(a => a.part === 'k');
+}
+const kdLeftN = set => set ? [0, 1, 2].filter(i => !kdAns(set, i)).length : 0;
+const kwLeftN = set => set ? set.w.filter((w, i) => !kwDone(set, i)).length : 0;
+const kgLeft = qd => { const s = kgSetFor(qd); return s ? kdLeftN(s) + kwLeftN(s) : 0; };
+const kgDoneQ = qd => kgLeft(qd) === 0;
+const kgN = qd => { const s = kgSetFor(qd); return s ? 3 + s.w.length : 0; };
+function kgNewAns(extra) {
+  const a = {id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: today(), t: new Date().toISOString(), grade: '', ...extra};
+  put('answers', a); return a;
+}
+const kgStrip = s => String(s || '').replace(/[\s\n]/g, '').replace(/^[「『（(、。・…]+|[」』）)、。・…]+$/g, '');
+function kwWord(w) { // ことばの名前（記録・出し直しの一覧に出す）。（　）は答えでうめる
+  if (w.t === 'han') return w.w + '⇔' + w.k;
+  const m = String(w.q).match(/「([^」]+)」/); if (!m) return w.q;
+  const x = m[1].replace(/[。]$/, '');
+  if (/（[^）]*）/.test(x)) return x.replace(/（[^）]*）/, w.ch[0]);
+  return w.cat === '類義語' ? x + '＝' + w.ch[0] : x;
+}
+// ことばの出し直しに入れる（まちがえたとき）。もうあるときは1回目からやり直し
+function kwMiss(wid, base) {
+  const w = KG && KG.byW[wid], id = 'w-' + wid, it = S.items[id];
+  const due = addDays(base || today(), 1);
+  if (it) { put('items', {...it, status: 'active', stage: 0, due}); return; }
+  if (!w) return;
+  put('items', {id, type: 'w', wid, a: kwWord(w), r: w.cat || 'ことば', s: '', src: 'ことば', status: 'active', stage: 0, due, added: today()});
+}
+
+/* 子どもの画面 */
+const KD = {key: '', set: '', qi: -1, show: '', sel: [], pad: null};
+const KW = {d: {key: '', wid: '', step: 'q', ans: '', ans2: '', pad: null}, r: {key: '', id: '', step: 'q', ans: '', ans2: '', pad: null}};
+function kgTextH(set, mode, marks) { // 本文。mode 'tap'＝字をタップできる
+  const t = set.d.text; let i = 0;
+  const [s0, s1] = marks || [];
+  return `<div class="kgtext${mode === 'tap' ? ' tap' : ''}">` + t.split('\n').map(p => {
+    const h = [...p].map(c => { const k = i++; const on = s0 != null && k >= s0 && k <= (s1 == null ? s0 : s1); return mode === 'tap' ? `<span data-act="kgch" data-i="${k}"${on ? ' class="on"' : ''}>${esc(c)}</span>` : on ? `<mark>${esc(c)}</mark>` : esc(c); }).join('');
+    i++; // 改行の分
+    return `<p>${h}</p>`;
+  }).join('') + '</div>';
+}
+const kgPlain = set => set.d.text; // 位置は改行もふくめて数える
+function kgFind(set, a) { const i = kgPlain(set).indexOf(a); return i < 0 ? null : [i, i + a.length - 1]; }
+function kgChoiceH(c, key, ch, ans, pick) { // ans：答えたあとの もとの番号（pick）
+  const o = kgOrder(key, ch.length);
+  return `<div class="kgc">${o.map(j => {
+    const cls = pick == null ? '' : j === 0 ? ' ok' : j === pick ? ' ng' : ' dim';
+    return `<button type="button" class="btn${cls}" ${pick == null ? `data-act="kgpick" data-c="${c}" data-j="${j}"` : 'disabled'}>${pick != null && j === 0 ? '○ ' : pick === j ? '× ' : ''}${esc(ch[j])}</button>`;
+  }).join('')}</div>`;
+}
+function renderKD(force) {
+  const box = $('#kgd'); if (!box) return;
+  const t = today(), qd = curQ(), set = qd ? kgSetFor(qd) : null;
+  const sub = $('#kgdsub');
+  if (!set) {
+    const key = 'none:' + (KG ? KG.sets.length : 'x') + ':' + qd;
+    if (!force && key === KD.key) return; KD.key = key;
+    if (sub) sub.textContent = '';
+    box.innerHTML = !qd ? `<div class="card done">${isOff(t) ? 'きょうは お休みの日' : '週末は 読解のノルマはお休み'}</div>` : !KG ? '<p class="hint">読解の問題を読みこんでいます…</p>' : qd < KG_START ? '<p class="hint">読解は 12月21日から はじまります。</p>' : '<div class="card done">読解の問題は じゅんび中です</div>';
+    return;
+  }
+  if (KD.set !== set.id) { KD.set = set.id; KD.qi = -1; KD.show = ''; KD.sel = []; }
+  if (!KD.show) { const n = [0, 1, 2].find(i => !kdAns(set, i)); KD.qi = n == null ? 3 : n; }
+  if (sub) sub.textContent = (qd !== t ? jd(qd) + 'の分・' : '') + (set.d.kind || '') ;
+  const q = set.d.q[KD.qi], key = set.id + ':' + KD.qi + ':' + KD.show + ':' + KD.sel.join('-');
+  if (!force && key === KD.key) return; KD.key = key;
+  if (KD.pad && KD.pad.ro) KD.pad.ro.disconnect(); KD.pad = null;
+  const head = `<div class="row"><span class="tag">${esc(set.d.kind || '読解')}</span>${KD.qi < 3 ? `<span class="hint" style="margin:0">問${KD.qi + 1} / 3</span>` : ''}</div><h3 class="kgttl">${esc(set.d.title)}</h3>`;
+  if (KD.qi >= 3) {
+    const as = [0, 1, 2].map(i => kdAns(set, i)), ok = as.filter(a => a && resultOf(a) === 'ok').length, w = as.filter(a => a && !resultOf(a)).length;
+    box.innerHTML = `<div class="card done">きょうの読解は おわり！<br><span class="hint">選ぶ・ぬき出し：○ ${as.slice(0, 2).filter(a => resultOf(a) === 'ok').length} / 2　まとめの一文：${w ? 'おうちの人の採点待ち' : resultOf(as[2]) === 'ok' ? '○' : resultOf(as[2]) === 'ng' ? '×' : ''}</span></div><details class="card"><summary>「${esc(set.d.title)}」をもう一度読む</summary>${kgTextH(set)}</details>`;
+    return;
+  }
+  const a = KD.show ? S.answers[KD.show] : null;
+  const next = `<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="kgnext" data-c="d">つぎへ</button></div>`;
+  if (q.t === 'sel') {
+    box.innerHTML = `<div class="card">${head}${kgTextH(set)}<p class="q sm kgq">問${KD.qi + 1}　${esc(q.q)}</p>${kgChoiceH('d', set.id + 'q0', q.ch, 0, a ? a.res : null)}${a ? `<p class="rk ${a.auto === 'ok' ? 'ok' : 'ng'}">${a.auto === 'ok' ? '<b>○</b>せいかい！' : '<b>×</b>ざんねん'}</p><p class="note">${esc(q.e || '')}</p>${next}` : '<p class="hint">文章を読んで、正しいものを1つ選ぼう。</p>'}</div>`;
+    return;
+  }
+  if (q.t === 'nuki') {
+    const len = [...q.a].length;
+    if (a) {
+      const m = kgFind(set, q.a);
+      box.innerHTML = `<div class="card">${head}${kgTextH(set, '', m)}<p class="q sm kgq">問${KD.qi + 1}　${esc(q.q)}（${len}字）</p><p class="rk ${a.auto === 'ok' ? 'ok' : 'ng'}">${a.auto === 'ok' ? '<b>○</b>せいかい！' : '<b>×</b>ざんねん'}</p><p>きみの答え：「${esc(a.res)}」</p>${a.auto === 'ok' ? '' : `<p>正しい答え：<b>「${esc(q.a)}」</b>（黄色のところ）</p>`}<p class="note">${esc(q.e || '')}</p>${next}</div>`;
+      return;
+    }
+    const [s0, s1] = KD.sel, pt = kgPlain(set), pick = s0 == null ? '' : pt.slice(s0, (s1 == null ? s0 : s1) + 1).replace(/\n/g, '');
+    box.innerHTML = `<div class="card">${head}<p class="q sm kgq">問${KD.qi + 1}　${esc(q.q)}（${len}字）</p><p class="hint">答えになる言葉の、<b>はじめの字</b>と<b>おわりの字</b>をタップしよう。</p>${kgTextH(set, 'tap', KD.sel)}<p class="kgpick">${s0 == null ? 'まだ選んでいません' : s1 == null ? `はじめの字「${esc(pick)}」　つぎは、おわりの字をタップ` : `選んだ言葉：「${esc(pick)}」（${[...pick].length}字）`}</p><div class="row" style="justify-content:center"><button class="btn" data-act="kgreset">選びなおす</button><button class="btn main big" data-act="kgnuki"${s1 == null ? ' disabled' : ''}>これで答える</button></div></div>`;
+    return;
+  }
+  // まとめの一文（手書き）
+  if (a) {
+    box.innerHTML = `<div class="card mres">${head}<p class="rk" style="color:var(--ink)">書けたね！<br><small style="font-size:17px">○か×かは、おうちの人が見て決めます</small></p><p class="q sm kgq">問${KD.qi + 1}　${esc(q.q)}</p><p class="hint">きみの答え</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, 'w')}</span><p class="hint">答えの例</p><p class="q sm">${esc(q.ex)}</p>${next}</div>`;
+    paintMinis(box); return;
+  }
+  box.innerHTML = `<div class="card">${head}${kgTextH(set)}<p class="q sm kgq">問${KD.qi + 1}　${esc(q.q)}</p><p class="hint">わくを押すと、大きなわくで書けます。「。」までの一文で書こう。</p><div class="pad" id="kgdpad"></div><div class="row" style="justify-content:center"><button class="btn" data-act="kgclr" data-c="d">消す</button><button class="btn main big" data-act="kgsub" data-c="d" id="kgdsub-b" disabled>書けた</button></div></div>`;
+  KD.pad = makePad($('#kgdpad'), 1, () => { const b = $('#kgdsub-b'); if (b && KD.pad) b.disabled = !KD.pad.full(); }, esc(q.q), 'w');
+}
+// ことば（毎日の3問：c='d'、出し直し：c='r'）
+function kwCur(c) {
+  if (c === 'd') {
+    const t = today(), qd = curQ(), set = qd ? kgSetFor(qd) : null;
+    if (!set) return {qd, set: null};
+    const K = KW.d;
+    if (K.set !== set.id) Object.assign(K, {set: set.id, wid: '', step: 'q', ans: '', ans2: ''});
+    const ci = set.w.findIndex(w => w.id === K.wid);
+    if (!K.wid || ci < 0 || (!K.ans && kwDone(set, ci))) {
+      const i = set.w.findIndex((w, i) => !kwDone(set, i));
+      if (i < 0) { K.wid = ''; return {qd, set, done: true}; }
+      const w = set.w[i], c0 = answers().find(a => a.mode === 'kw' && a.set === set.id && a.wid === w.id && a.part === 'c');
+      Object.assign(K, {wid: w.id, step: c0 ? 'k' : 'q', ans: c0 ? c0.id : '', ans2: ''});
+    }
+    const i = set.w.findIndex(w => w.id === K.wid);
+    return {qd, set, w: set.w[i], no: i + 1, n: set.w.length};
+  }
+  const K = KW.r, L = dueList().filter(i => i.type === 'w' && KG && KG.byW[i.wid]);
+  if (!K.id || !S.items[K.id] || !KG.byW[S.items[K.id].wid] || (!K.ans && !L.some(i => i.id === K.id))) Object.assign(K, L.length ? {id: L[0].id, step: 'q', ans: '', ans2: ''} : {id: ''});
+  if (!K.id) return {list: L};
+  const it = S.items[K.id];
+  return {it, w: KG.byW[it.wid], left: L.filter(i => i.id !== it.id).length};
+}
+function renderKW(c, force) {
+  const box = $(c === 'd' ? '#kgw' : '#rev-w'); if (!box) return;
+  const K = KW[c], cur = kwCur(c);
+  const key = c === 'd' ? (cur.set ? cur.set.id + ':' + (cur.done ? 'done' : K.wid + ':' + K.step + ':' + K.ans + ':' + K.ans2) : 'none:' + cur.qd + ':' + (KG ? 1 : 0)) : (cur.it ? cur.it.id + ':' + K.step + ':' + K.ans + ':' + K.ans2 : 'none:' + (cur.list || []).length);
+  if (!force && key === K.key) return; K.key = key;
+  if (K.pad && K.pad.ro) K.pad.ro.disconnect(); K.pad = null;
+  if (c === 'r') {
+    const sec = $('#kwrsec'); if (sec) sec.hidden = !cur.it;
+    if (!cur.it) { box.innerHTML = ''; return; }
+  } else {
+    if (!cur.set) { box.innerHTML = !cur.qd ? '' : !KG ? '<p class="hint">ことばの問題を読みこんでいます…</p>' : cur.qd < KG_START ? '' : '<div class="card done">ことばの問題は じゅんび中です</div>'; return; }
+    if (cur.done) {
+      const as = answers().filter(a => a.mode === 'kw' && a.set === cur.set.id && a.part === 'c'), ok = as.filter(a => a.auto === 'ok').length;
+      box.innerHTML = `<div class="card done">きょうのことばは おわり！<br><span class="hint">選ぶ問題：○ ${ok} / ${as.length}${ok < as.length ? '（まちがえたことばは、あした もう一度出ます）' : ''}</span></div>`;
+      return;
+    }
+  }
+  const w = cur.w, han = w.t === 'han';
+  const head = `<div class="row"><span class="tag">${c === 'r' ? 'ことばの出し直し・' : ''}${esc(w.cat || 'ことば')}</span>${c === 'r' ? `<span class="tag g">${esc(STAGE[Math.min(cur.it.stage || 0, 2)])}</span><span class="hint" style="margin:0">あと ${cur.left} こ</span>` : `<span class="hint" style="margin:0">${cur.no} / ${cur.n} 問目</span>`}</div>`;
+  const qH = han ? `<p class="q sm">「<b>${esc(w.w)}</b>」（${esc(w.wr)}）の<b>反対</b>の意味のことばを、えらぼう。</p>` : `<p class="q sm">${esc(w.q)}</p>`;
+  const a = K.ans ? S.answers[K.ans] : null, a2 = K.ans2 ? S.answers[K.ans2] : null;
+  const next = `<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="kgnext" data-c="${c}">つぎへ</button></div>`;
+  const ansName = han ? `${esc(w.ch[0])}（${esc(w.k)}）` : esc(w.ch[0]);
+  if (K.step === 'q' && !a) { box.innerHTML = `<div class="card">${head}${qH}${kgChoiceH(c, w.id, w.ch, 0, null)}</div>`; return; }
+  if (K.step === 'q' || (a && a.auto !== 'ok')) { // 選んだあと
+    const ok = a.auto === 'ok';
+    box.innerHTML = `<div class="card">${head}${qH}${kgChoiceH(c, w.id, w.ch, 0, a.res)}<p class="rk ${ok ? 'ok' : 'ng'}">${ok ? '<b>○</b>せいかい！' : `<b>×</b>ざんねん<br><small style="font-size:17px">正しい答えは「${ansName}」。${c === 'r' ? 'あした もう一度' : 'あした もう一度出ます'}</small>`}</p><p class="note">${esc(w.e || '')}</p>${next}</div>`;
+    return;
+  }
+  if (K.step === 'k' && !a2) { // 反対語：漢字で書く
+    box.innerHTML = `<div class="card">${head}<p class="rk ok"><b>○</b>せいかい！</p><p class="q sm">「<b>${esc(w.ch[0])}</b>」を<b>漢字</b>で書こう。</p><p class="hint">マスを押すと、大きなマスで書けます。「${esc(w.w)}」の反対の意味のことばです。</p><div class="pad" id="kwpad-${c}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="kgclr" data-c="${c}">ぜんぶ消す</button><button class="btn main big" data-act="kgsub" data-c="${c}" id="kwsub-${c}" disabled>書けた</button></div></div>`;
+    K.pad = makePad($('#kwpad-' + c), [...w.k].length, () => { const b = $('#kwsub-' + c); if (b && K.pad) b.disabled = !K.pad.full(); }, esc(w.ch[0]) + ' を漢字で', 'k');
+    return;
+  }
+  box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans">${esc(w.k)}</p><p class="q sm">「${esc(w.w)}」⇔「${esc(w.k)}」（${esc(w.ch[0])}）</p><p class="hint">きみの字：<span data-sv="${a2.sv || 3}" data-strokes="${esc(JSON.stringify(a2.strokes || []))}">${miniHTML([...w.k].length, '')}</span></p><p class="note">${esc(w.e || '')}<br>漢字の○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
+  paintMinis(box);
+}
+function kgKeys() { // 読みこみ直し・おためしの日を変えたとき
+  if (KD.pad && KD.pad.ro) KD.pad.ro.disconnect();
+  Object.assign(KD, {key: '', set: '', qi: -1, show: '', sel: [], pad: null});
+  ['d', 'r'].forEach(c => { const K = KW[c]; if (K.pad && K.pad.ro) K.pad.ro.disconnect(); Object.assign(K, {key: '', wid: '', id: '', set: '', step: 'q', ans: '', ans2: '', pad: null}); });
+}
+function renderKG(force) { renderKW('r', force); renderKD(force); renderKW('d', force); }
+const kgPadBusy = () => [KD.pad, KW.d.pad, KW.r.pad].some(p => p && p.order && p.order.length) || KD.sel.length > 0;
+function kgAct(act, b) {
+  if (act === 'kgch') {
+    const i = +b.dataset.i, [s0, s1] = KD.sel;
+    if (s0 == null || s1 != null) KD.sel = [i]; else KD.sel = i < s0 ? [i, s0] : [s0, i];
+    renderKD(); return true;
+  }
+  if (act === 'kgreset') { KD.sel = []; renderKD(); return true; }
+  if (act === 'kgnuki') {
+    const t = today(), qd = curQ(), set = kgSetFor(qd), q = set && set.d.q[KD.qi];
+    if (!q || q.t !== 'nuki' || KD.sel.length < 2 || kdAns(set, KD.qi)) return true;
+    const res = kgPlain(set).slice(KD.sel[0], KD.sel[1] + 1).replace(/\n/g, '');
+    const ok = kgStrip(res) === kgStrip(q.a) || (Array.isArray(q.alt) && q.alt.some(x => kgStrip(x) === kgStrip(res)));
+    const a = kgNewAns({item: 'kd-' + set.id, type: 'kd', mode: 'kd', set: set.id, qi: KD.qi, qd, res, auto: ok ? 'ok' : 'ng'});
+    KD.show = a.id; KD.sel = []; render(); toTop('#kgd'); return true;
+  }
+  if (act === 'kgpick') {
+    const c = b.dataset.c, j = +b.dataset.j;
+    if (c === 'd' && b.closest('#kgd')) { // 読解の問1
+      const qd = curQ(), set = kgSetFor(qd); if (!set || KD.qi !== 0 || kdAns(set, 0)) return true;
+      const a = kgNewAns({item: 'kd-' + set.id, type: 'kd', mode: 'kd', set: set.id, qi: 0, qd, res: j, auto: j === 0 ? 'ok' : 'ng'});
+      KD.show = a.id; render(); toTop('#kgd'); return true;
+    }
+    const cur = kwCur(c), K = KW[c]; if (!cur.w || K.ans) return true;
+    const ok = j === 0, w = cur.w;
+    if (c === 'd') {
+      const a = kgNewAns({item: 'w-' + w.id, type: 'w', mode: 'kw', set: cur.set.id, wid: w.id, qd: cur.qd, part: 'c', res: j, auto: ok ? 'ok' : 'ng'});
+      K.ans = a.id; K.step = 'q';
+      if (!ok) kwMiss(w.id, today());
+    } else {
+      const it = cur.it;
+      const a = kgNewAns({item: it.id, type: 'w', mode: 'kwr', wid: w.id, st: it.stage || 0, part: 'c', res: j, auto: ok ? 'ok' : 'ng'});
+      K.ans = a.id; K.step = 'q';
+      put('items', advance(it, ok, today()));
+    }
+    render(); toTop(c === 'd' ? '#kgw' : '#rev-w'); return true;
+  }
+  if (act === 'kgclr') { const c = b.dataset.c, p = c === 'd' && b.closest('#kgd') ? KD.pad : KW[c] && KW[c].pad; if (p) p.clear(); return true; }
+  if (act === 'kgsub') {
+    const c = b.dataset.c;
+    if (b.closest('#kgd')) {
+      const qd = curQ(), set = kgSetFor(qd); if (!set || KD.qi !== 2 || !KD.pad || !KD.pad.full() || kdAns(set, 2)) return true;
+      const a = kgNewAns({item: 'kd-' + set.id, type: 'kd', mode: 'kd', set: set.id, qi: 2, qd, sv: 3, pk: 'w', strokes: fitSize(KD.pad.boxes.map(x => x.map(s => s.slice())))});
+      KD.show = a.id; render(); toTop('#kgd'); return true;
+    }
+    const K = KW[c], cur = kwCur(c); if (!cur.w || !K.pad || !K.pad.full() || K.ans2) return true;
+    const base = c === 'd' ? {item: 'w-' + cur.w.id, mode: 'kw', set: cur.set.id, qd: cur.qd} : {item: cur.it.id, mode: 'kwr', st: (S.answers[K.ans] || {}).st || 0};
+    const a = kgNewAns({...base, type: 'w', wid: cur.w.id, part: 'k', sv: 3, strokes: K.pad.boxes.map(x => x.map(s => s.slice()))});
+    K.ans2 = a.id; K.step = 'a'; render(); toTop(c === 'd' ? '#kgw' : '#rev-w'); return true;
+  }
+  if (act === 'kgnext') {
+    const c = b.dataset.c;
+    if (b.closest('#kgd')) { KD.show = ''; KD.sel = []; render(); window.scrollTo({top: $('#kgd').offsetTop - 80}); return true; }
+    const K = KW[c], a = K.ans ? S.answers[K.ans] : null, cur = kwCur(c);
+    if (K.step === 'q' && a && a.auto === 'ok' && cur.w && cur.w.t === 'han') { K.step = 'k'; render(); return true; } // 反対語：つぎは漢字
+    if (c === 'd') Object.assign(K, {wid: '', step: 'q', ans: '', ans2: ''}); else Object.assign(K, {id: '', step: 'q', ans: '', ans2: ''});
+    render(); window.scrollTo({top: $(c === 'd' ? '#kgw' : '#rev-w').offsetTop - 80}); return true;
+  }
+  return false;
+}
+/* おうちの人の画面：採点のカード */
+function kgGradeH(a) {
+  const btn = `<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div>`;
+  if (a.mode === 'kd') {
+    const set = KG && KG.byS[a.set], q = set && set.d.q[a.qi];
+    return `<div class="g1"><div class="row"><span class="tag">国語・読解</span><span class="tag g">${esc(jd(a.d))}</span>${set ? `<span class="tag g">${esc(set.d.title)}</span>` : ''}</div>${set ? `<details><summary>文章を読む</summary>${kgTextH(set)}</details>` : ''}<p class="q sm">${q ? esc(q.q) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, 'w')}</span>${q ? `<p class="note">答えの例：${esc(q.ex)}<br>めやす：${esc(q.e || '')}</p>` : ''}${btn}</div>`;
+  }
+  const w = KG && KG.byW[a.wid];
+  return `<div class="g1"><div class="row"><span class="tag">国語・反対語の漢字</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'kwr' ? 'ことばの出し直し' : '毎日のことば'}</span></div>${w ? `<p class="q sm">「${esc(w.w)}」の反対 →「${esc(w.ch[0])}」を漢字で</p>` : ''}<div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 3}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(w ? [...w.k].length : (a.strokes || [1]).length, '')}</span>${w ? `<span style="font:600 34px 'Klee One',serif">${esc(w.k)}</span>` : ''}</div><p class="hint">×にすると、このことばは あしたから出し直しに入ります。</p>${btn}</div>`;
+}
+function kgLogH() { // この1週間の国語
+  const t = today(), days = {};
+  answers().filter(a => (a.mode === 'kd' || a.mode === 'kw') && a.qd >= addDays(t, -6)).forEach(a => { (days[a.qd] = days[a.qd] || []).push(a); });
+  const ks = Object.keys(days).sort().reverse();
+  if (!ks.length) return '<p class="hint">まだありません。</p>';
+  const r = a => { const x = resultOf(a); return x === 'ok' ? '<b style="color:var(--red)">○</b>' : x === 'ng' ? '<b style="color:var(--sub)">×</b>' : '<span class="hint" style="margin:0">待</span>'; };
+  return `<div class="list">${ks.map(d => {
+    const as = days[d], set = KG && KG.byS[(as[0] || {}).set];
+    const dk = [0, 1, 2].map(i => { const a = as.find(x => x.mode === 'kd' && x.qi === i); return a ? r(a) : '－'; }).join(' ');
+    const kw = set ? set.w.map(w => { const c = as.find(x => x.mode === 'kw' && x.wid === w.id && x.part === 'c'), k = as.find(x => x.mode === 'kw' && x.wid === w.id && x.part === 'k'); return `<span title="${esc(w.cat)}">${esc(kwWord(w))} ${c ? r(c) : '－'}${k ? '・漢字' + r(k) : ''}</span>`; }).join('　') : '';
+    return `<div class="it" style="flex-wrap:wrap"><span class="m" style="flex:none">${esc(jd(d))}</span><span class="tag g">${set ? esc(set.d.title) : ''}</span><span>読解 ${dk}</span><span class="m">${kw}</span></div>`;
+  }).join('')}</div>`;
+}
+
 /* ---------- 画面 ---------- */
 function view() { return location.hash === '#oya' ? 'oya' : 'kyou'; }
 function render() {
@@ -3785,13 +4098,14 @@ function render() {
   $('#v-kyou').hidden = v !== 'kyou'; $('#v-oya').hidden = v !== 'oya';
   $('#n-kyou').setAttribute('aria-current', v === 'kyou' ? 'page' : 'false');
   $('#n-oya').setAttribute('aria-current', v === 'oya' ? 'page' : 'false');
-  if (v === 'kyou') { renderTabs(); renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); }
+  if (v === 'kyou') { renderTabs(); renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); renderKG(); }
   else renderOya();
 }
 
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act;
+  if (act.startsWith('kg') && kgAct(act, b)) return;
   if (act === 'print') {
     const qd = curQ(); if (!qd) return;
     const t = today(), d = {...day(qd)}, p = prints()[+b.dataset.i];
@@ -3878,6 +4192,10 @@ document.addEventListener('click', async e => {
     const a = S.answers[b.dataset.id]; if (!a) return;
     const ok = b.dataset.ok === '1';
     put('answers', {...a, grade: ok ? 'ok' : 'ng', gradedOn: today(), ...(!ok && b.dataset.why ? {ngWhy: b.dataset.why} : {})});
+    if (a.mode === 'kd' || a.mode === 'kw' || a.mode === 'kwr') { // 国語：読解のまとめ・反対語の漢字
+      if (!ok && a.part === 'k' && a.wid) kwMiss(a.wid, a.d);
+      toast(ok ? '○にしました' : a.part === 'k' ? '×にしました。このことばは、あしたから出し直しに入ります' : '×にしました'); render(); return;
+    }
     const it = S.items[a.item];
     if (a.mode === 'wk') { if (it && !ok) put('items', {...it, status:'active', stage:0, due: addDays(a.wk, 7)}); }
     else if (a.mode === 'learn') {
@@ -3961,14 +4279,15 @@ async function tryPin() {
 $('#pinbtn').addEventListener('click', tryPin);
 $('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
 $('#lockbtn').addEventListener('click', () => { unlocked = false; location.hash = '#kyou'; render(); });
-$('#refresh').addEventListener('click', async () => { try { await loadAll(); await withTimeout(importTsuika(), 5000); ensureMath(); resetRev(); mathKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
-$('#resetdemo').addEventListener('click', async () => { local.reset(); resetRev(); mathKey = ''; MS.math = null; MS.rev = null; sel.clear(); await loadAll(); ensureMath(); render(); toast('はじめからにしました'); });
+$('#refresh').addEventListener('click', async () => { try { await loadAll(); await withTimeout(importTsuika(), 5000); await withTimeout(loadKG(), 5000); kgKeys(); ensureMath(); resetRev(); mathKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
+$('#resetdemo').addEventListener('click', async () => { local.reset(); resetRev(); kgKeys(); mathKey = ''; MS.math = null; MS.rev = null; sel.clear(); await loadAll(); ensureMath(); render(); toast('はじめからにしました'); });
 window.addEventListener('hashchange', () => { render(); });
 document.addEventListener('toggle', e => { if (e.target.open) paintMinis(e.target); }, true);
 document.addEventListener('toggle', e => { if (e.target.id === 'pvdet') pvOpen = e.target.open; }, true);
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !API) return;
   if (['k', 'e', 't', 'l', 'p'].some(q => RQ[q] && RQ[q].pad && RQ[q].pad.order.length)) return;
+  if (kgPadBusy()) return;
   if ([MS.rev, MS.math].some(s => s && s.step === 'q' && (s.vals.some(Boolean) || (s.pad && s.pad.order.length)))) return;
   try { await loadAll(); await withTimeout(importTsuika(), 5000); render(); } catch (x) {}
 });
@@ -4011,17 +4330,18 @@ $('#connoff').addEventListener('click', () => {
   }
   clearTimeout(slow);
   await withTimeout(importTsuika(), 5000);
+  await withTimeout(loadKG(), 5000);
   $('#load').hidden = true; $('#demo').hidden = !!API; $('#connset').hidden = !API;
   if (!API) {
     const real = ymd(new Date()), opts = [...Array(8)].map((_, i) => addDays(real, i));
     $('#demoday').innerHTML = `<option value="">ほんとうの今日</option>` + opts.map(d => `<option value="${d}">${esc(jd(d))}</option>`).join('');
-    $('#demoday').addEventListener('change', e => { dayOverride = e.target.value; resetRev(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; render(); toast('「' + jd(today()) + '」としてためします'); });
+    $('#demoday').addEventListener('change', e => { dayOverride = e.target.value; resetRev(); kgKeys(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; render(); toast('「' + jd(today()) + '」としてためします'); });
   }
   ensureMath(); render();
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-21" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版21（おうちの人の画面で、勉強しない日を選べるように）</p>
+<p class="hint" id="ver" data-ver="20261220-22" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版22（国語に読解とことばを追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
