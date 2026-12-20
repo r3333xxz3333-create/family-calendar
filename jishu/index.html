@@ -268,6 +268,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   </div>
   <section id="lnsec" hidden><h2><span id="lnttl">きょう覚える字</span> <small id="lnsub"></small></h2><div id="learn"></div></section>
   <section id="wtsec" hidden><h2>週末テスト <small id="wtttl"></small></h2><div id="rev-t"></div></section>
+  <section id="sksec" hidden><h2>先取り <small id="sksub"></small></h2><div id="saki"></div></section>
   <div data-tab="k">
    <h2>国語 <small>漢字の出し直し</small></h2>
    <div id="rev-k"></div>
@@ -1092,7 +1093,7 @@ function renderQuota() {
   else html = `<b>${q !== t ? esc(jd(q)) + 'の分まで おわり！' : 'きょうのノルマは おわり！'}</b>${dueN ? `<br>出し直しが のこり ${dueN} こ。おわったら、あしたの分を先にやれます。` : ''}`;
   if (nx) html += `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn main" data-act="ahead">${esc(jd(nx))}の分を先にやる</button></div>`;
   else if (!act && !dueN && nextStudy(addDays(q, 1)) > fri) html += '<br><span class="hint">今週の分は ぜんぶ おわり。週末テストは土曜から。</span>';
-  html += `<p class="hint" style="margin:8px 0 0">漢字・英単語の出し直しと週末テストは、先にはできません。</p>`;
+  html += `<p class="hint" style="margin:8px 0 0">漢字・英単語の出し直しと週末テストは、先にはできません。今週の覚える字は、国語・英語の「先取り」から先にやれます。</p>`;
   box.innerHTML = `<div class="card quota${act ? '' : ' fin'}">${html}</div>`;
 }
 
@@ -1133,17 +1134,20 @@ function renderLearn(force) {
   const t = today(), box = $('#learn'), qd = isRest(t) || TAB === 'm' ? null : activeQ() || aheadLim(), list = qd ? learnLeft(qd).filter(i => i.type === TAB) : [], all = qd ? learnFor(qd).filter(i => i.type === TAB) : [];
   $('#lnttl').textContent = TAB === 'e' ? 'きょう覚える英単語' : 'きょう覚える漢字';
   if (LQ.cur && S.items[LQ.cur.id] && S.items[LQ.cur.id].type !== TAB) LQ.cur = null;
-  const show = !!qd && (all.length > 0 || !!LQ.cur);
+  const sk = !!(LQ.cur && LQ.cur.sk && S.items[LQ.cur.id] && !isOff(t)); // 先取り（今週・来週の覚える字）をえらんで書いている
+  const show = sk || (!!qd && (all.length > 0 || !!LQ.cur));
   $('#lnsec').hidden = !show; if (!show) { LQ.cur = null; LQ.key = ''; return; }
-  $('#lnsub').textContent = qd !== t ? jd(qd) + 'の分（先取り）' : 'まず見て、それから書こう';
+  $('#lnsub').textContent = sk ? jd(lday(S.items[LQ.cur.id])) + 'の字を先取り' : qd !== t ? jd(qd) + 'の分（先取り）' : 'まず見て、それから書こう';
+  if (sk) $('#lnttl').textContent = TAB === 'e' ? '先取りの英単語' : '先取りの漢字';
   if (!LQ.cur || !S.items[LQ.cur.id]) LQ.cur = list.length ? {id: list[0].id, step: 'see'} : null;
   const cur = LQ.cur, R = RQ.l;
   const key = cur ? cur.id + ':' + cur.step + ':' + (cur.ans || '') : 'none:' + qd + ':' + all.length;
   if (!force && key === LQ.key) return;
   LQ.key = key; if (R.pad && R.pad.ro) R.pad.ro.disconnect(); R.pad = null;
   if (!cur) { box.innerHTML = `<div class="card done">${qd !== t ? esc(jd(qd)) + 'の' : 'きょうの'}覚える${TAB === 'e' ? '英単語' : '漢字'}は おわり<br><span class="hint">下の「れんしゅう」で、何回でも書けます</span></div>`; return; }
-  const it = S.items[cur.id], n = tries(it.id).length, left = list.filter(i => i.id !== it.id).length;
-  const head = `<div class="row"><span class="tag">覚える${it.type === 'e' ? '英単語' : '漢字'}</span><span class="hint" style="margin:0">あと ${left} こ</span></div>`;
+  const it = S.items[cur.id], n = tries(it.id).length, left = (sk ? skItems(TAB) : list).filter(i => i.id !== it.id).length;
+  const head = sk ? `<div class="row"><span class="tag">先取り・${esc(jd(lday(it)))}の字</span><span class="hint" style="margin:0">先取りできる字 あと ${left} こ</span><button class="btn" style="margin-left:auto;min-height:40px" data-act="lskclose">先取りをやめる</button></div>`
+    : `<div class="row"><span class="tag">覚える${it.type === 'e' ? '英単語' : '漢字'}</span><span class="hint" style="margin:0">あと ${left} こ</span></div>`;
   if (cur.step === 'see') { box.innerHTML = `<div class="card">${head}${seeH(it)}<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="lwrite">書いてみる（${n + 1}回目）</button></div></div>`; return; }
   if (cur.step === 'w') {
     box.innerHTML = `<div class="card">${head}<span class="tag g">${n + 1}回目</span>${promptH(it)}<div class="pad" id="padbox-l"></div><div class="row" style="justify-content:center"><button class="btn" data-act="clear" data-q="l">ぜんぶ消す</button><button class="btn" data-act="lsee">もう一度見る</button><button class="btn main big" data-act="lsub" id="ksub-l" disabled>書けた</button></div></div>`;
@@ -1151,9 +1155,40 @@ function renderLearn(force) {
     return;
   }
   const a = S.answers[cur.ans] || {};
-  const more = n < 2 ? `<button class="btn main big" data-act="lwrite">もう一度書く（2回目）</button>` : `<button class="btn" data-act="lprac" data-id="${esc(it.id)}">もっと練習する</button><button class="btn main big" data-act="lnext">つぎの字へ</button>`;
+  const more = n < 2 ? `<button class="btn main big" data-act="lwrite">もう一度書く（2回目）</button>` : `<button class="btn" data-act="lprac" data-id="${esc(it.id)}">もっと練習する</button><button class="btn main big" data-act="lnext">${sk && !left ? '先取りをおわる' : 'つぎの字へ'}</button>`;
   box.innerHTML = `<div class="card mres">${head}<p class="rk" style="color:var(--ink)">${n}回目 書けたね！<br><small style="font-size:17px">${n < 2 ? 'もう一度書いて、しっかり覚えよう' : '○か×かは、おうちの人が見て決めます'}</small></p>${answerH(it, a)}<div class="row" style="justify-content:flex-end">${more}</div></div>`;
   paintMinis(box);
+}
+/* ---------- 先取り（その週の覚える字を、出題日より前に） 版34 ----------
+ 本人 12/21「１週間で覚えなくてはいけない漢字や英単語を先取りしてやることをやれるようにしてほしい」。
+ ・平日：その教科の「きょう覚える字」と出し直しがおわったら、今週（金曜まで）のこれからの日の覚える字をえらんで、先に「見る→書く」ができる。
+ ・週末：その教科の週末テストを書きおわったら、来週の覚える字を先取りできる。勉強しない日は出さない。
+ ・書いた記録は、その字のふつうの覚える字の1回目・2回目と同じ（mode 'learn'、qd はその字の日、d は書いた日）。だから、その字の日にはもう出ない（その日のノルマはその分へる）。
+ ・learnOn は変えない：週10こ・週末テスト（その字の週）・繰り越しはそのまま。×なら、ふつうと同じく書いた日のつぎの日から出し直し。
+ ・書いた字は答えの記録があるので、出題日の変更（版32）・勉強しない日のずらし（offShift）・replan では動かない。おためしも自分の記録に書くだけ。 */
+function skRange() {
+  const t = today(); if (isOff(t)) return null;
+  if (isWE(t)) { const m = addDays(monOf(t), 7); return {from: m, to: addDays(m, 4), we: true}; }
+  return {from: addDays(activeQ() || aheadLim(), 1), to: friOf(t), we: false};
+}
+function skItems(ty) {
+  const r = skRange(); if (!r) return [];
+  return items().filter(i => i.type === ty && isKE(i) && i.status !== 'cand' && i.learnOn && lday(i) >= r.from && lday(i) <= r.to && tries(i.id).length < 2)
+    .sort((a, b) => lday(a) < lday(b) ? -1 : lday(a) > lday(b) ? 1 : a.id < b.id ? -1 : 1);
+}
+function skLock(ty) {
+  const t = today(); if (isWE(t)) return wtLeft().some(i => i.type === ty) ? 'wt' : '';
+  return learnLeft(activeQ() || aheadLim()).some(i => i.type === ty) ? 'ln' : dueList().some(i => i.type === ty) ? 'due' : '';
+}
+function renderSaki() {
+  const box = $('#saki'), ty = TAB, list = ty === 'k' || ty === 'e' ? skItems(ty) : [];
+  $('#sksec').hidden = !list.length; if (!list.length) { box.innerHTML = ''; return; }
+  const nm = ty === 'e' ? '英単語' : '漢字', r = skRange(), lock = skLock(ty), wk = r.we ? '来週' : '今週';
+  $('#sksub').textContent = wk + 'の' + nm + ' ' + list.length + 'こ';
+  if (lock) { box.innerHTML = `<div class="card"><p class="hint" style="margin:0">${lock === 'wt' ? '週末テストの' + nm : lock === 'ln' ? 'きょう覚える' + nm : nm + 'の出し直し'}がおわったら、${wk}の${nm}を ${list.length} こ 先取りできます。</p></div>`; return; }
+  const cid = LQ.cur && LQ.cur.sk ? LQ.cur.id : '', days = [];
+  list.forEach(i => { const d = lday(i), g = days.find(x => x.d === d); g ? g.l.push(i) : days.push({d, l: [i]}); });
+  box.innerHTML = `<div class="card"><p class="hint" style="margin-top:0">${wk}覚える${nm}を、先にやれます。押すと「見る→書く（2回）」ができます。書いた字は、その日にはもう出ません。週末テストにはその週に出ます。</p>${days.map(g => `<p class="hint" style="margin:8px 0 2px">${esc(jd(g.d))}</p><div class="chips">${g.l.map(i => `<button class="chip ${ty === 'e' ? 'en' : ''}" data-act="lsk" data-id="${esc(i.id)}" aria-pressed="${i.id === cid}">${esc(i.a)}${tries(i.id).length ? ' <small>（1回書いた）</small>' : ''}</button>`).join('')}</div>`).join('')}</div>`;
 }
 function renderPrac(force) {
   const t = today(), box = $('#prac'), list = isRest(t) || TAB === 'm' ? [] : pracItems().filter(i => i.type === TAB);
@@ -1925,7 +1960,7 @@ function renderOya() {
     const it = S.items[a.item]; if (!it) return '';
     if (it.type === 'm') return `<div class="g1"><div class="row"><span class="tag">算数・${esc(mkName(it))}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'daily' ? 'ノルマの算数' : a.mode === 'extra' ? 'おまけの算数' : esc(STAGE[Math.min(a.st, 2)])}</span>${hintTagH(a)}</div><p class="q">${a.p ? probH(a.p) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, a.pk || 'w')}</span><p class="note">答えの例：${a.p ? ansH(a.p) : ''}</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
     const ke = it.type === 'e';
-    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' + (wtCarry(a.wk).has(it.id) ? '・繰り越し' : '') : a.mode === 'learn' ? '覚える字・' + a.try + '回目' : esc(STAGE[Math.min(a.st, 2)])}</span>${ke && a.mode === 'wk' ? `<span class="tag">発音テスト：${esc(pvAnsTxt(a.pv))}</span>` : ke ? (pronOf(a.d, it.id) ? `<span class="tag">発音チェック ○${pvOf(a.d, it.id) && pvTxt(pvOf(a.d, it.id)) ? '・' + esc(pvTxt(pvOf(a.d, it.id))) : ''}</span>` : '<span class="tag g">発音チェック まだ</span>') : ''}${a.self ? `<span class="tag g">自分では ${a.self === 'ok' ? '合っていた' : 'まちがえた'}</span>` : ''}</div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : [...it.a].length, ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}${ke && a.mode === 'wk' ? `<p class="hint">書きと発音の両方ができていたら○。どちらかがまちがいなら、つぎの週のテストに繰り越します。</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 書きも発音もできた</button><button class="btn red" data-act="g" data-ok="0" data-why="w" data-id="${esc(a.id)}">× 書きがちがう</button><button class="btn red" data-act="g" data-ok="0" data-why="p" data-id="${esc(a.id)}">× 発音がちがう</button></div>` : `<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div>`}</div>`;
+    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' + (wtCarry(a.wk).has(it.id) ? '・繰り越し' : '') : a.mode === 'learn' ? '覚える字・' + a.try + '回目' + (a.qd && a.qd > a.d ? '・先取り' : '') : esc(STAGE[Math.min(a.st, 2)])}</span>${ke && a.mode === 'wk' ? `<span class="tag">発音テスト：${esc(pvAnsTxt(a.pv))}</span>` : ke ? (pronOf(a.d, it.id) ? `<span class="tag">発音チェック ○${pvOf(a.d, it.id) && pvTxt(pvOf(a.d, it.id)) ? '・' + esc(pvTxt(pvOf(a.d, it.id))) : ''}</span>` : '<span class="tag g">発音チェック まだ</span>') : ''}${a.self ? `<span class="tag g">自分では ${a.self === 'ok' ? '合っていた' : 'まちがえた'}</span>` : ''}</div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : [...it.a].length, ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}${ke && a.mode === 'wk' ? `<p class="hint">書きと発音の両方ができていたら○。どちらかがまちがいなら、つぎの週のテストに繰り越します。</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 書きも発音もできた</button><button class="btn red" data-act="g" data-ok="0" data-why="w" data-id="${esc(a.id)}">× 書きがちがう</button><button class="btn red" data-act="g" data-ok="0" data-why="p" data-id="${esc(a.id)}">× 発音がちがう</button></div>` : `<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div>`}</div>`;
   }).join('') : '<p class="hint">採点を待っているものはありません。</p>';
   paintMinis($('#grade'));
   W.forEach(a => { const it = S.items[a.item]; if (it && it.type === 'k') soFetch(it.a); });
@@ -4707,7 +4742,7 @@ function render() {
   $('#v-kyou').hidden = v !== 'kyou'; $('#v-oya').hidden = v !== 'oya';
   $('#n-kyou').setAttribute('aria-current', v === 'kyou' ? 'page' : 'false');
   $('#n-oya').setAttribute('aria-current', v === 'oya' ? 'page' : 'false');
-  if (v === 'kyou') { renderTabs(); renderSum(); renderQuota(); renderLearn(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); renderKG(); }
+  if (v === 'kyou') { renderTabs(); renderSum(); renderQuota(); renderLearn(); renderSaki(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); renderKG(); }
   else renderOya();
 }
 
@@ -4764,7 +4799,13 @@ document.addEventListener('click', async e => {
     const it = S.items[LQ.cur.id], n = tries(it.id).length; if (n >= 2) return;
     const a = newAnswer(it, {sv:3, strokes: R.pad.boxes.map(bx => bx.map(s => s.slice())), mode:'learn', try: n + 1, qd: lday(it)});
     LQ.cur = {id: it.id, step: 'a', ans: a.id}; render(); toTop('#learn');
-  } else if (act === 'lnext') { LQ.cur = null; render(); toTop('#learn'); }
+  } else if (act === 'lnext') {
+    const nx = LQ.cur && LQ.cur.sk && !skLock(TAB) ? skItems(TAB).find(i => i.id !== LQ.cur.id) : null; // 先取りは、つぎの先取りの字へ
+    LQ.cur = nx ? {id: nx.id, step: 'see', sk: true} : null; render(); toTop('#learn');
+  } else if (act === 'lsk') {
+    const it = S.items[b.dataset.id]; if (!it || skLock(it.type) || !skItems(it.type).some(i => i.id === it.id)) return;
+    LQ.cur = {id: it.id, step: 'see', sk: true}; render(); toTop('#learn');
+  } else if (act === 'lskclose') { LQ.cur = null; render(); toTop('#sksec'); }
   else if (act === 'lprac' || act === 'ppick') { PQ.id = b.dataset.id; PQ.step = 'w'; PQ.n = 1; if (act === 'lprac') LQ.cur = null; render(); toTop('#prac'); }
   else if (act === 'pclose') { PQ.id = ''; render(); }
   else if (act === 'psub') { const R = RQ.p; if (!R.pad || !R.pad.full()) return; PQ.strokes = R.pad.boxes.map(bx => bx.map(s => s.slice())); PQ.step = 'a'; render(); toTop('#prac'); }
@@ -4963,7 +5004,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-33" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版33（おためし（おうちの人）が、上の子と同じ問題・予定・設定になるようにした）</p>
+<p class="hint" id="ver" data-ver="20261221-34" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版34（今週の覚える漢字・英単語を、出題日より前に先取りできるようにした）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
