@@ -1424,11 +1424,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','en','tani','graf','heikin','men','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -1583,6 +1583,104 @@ function grafHint(p) {
      'それぞれの目もりを読んで、何％か出してから わり算しよう。',
      'それぞれの何％かをたそう。となりどうしなら、最後の部分の終わりの目もりを読んでもいいよ。',
      'グラフの数でたしかめられることか考えよう。グラフに書いていないことは「わからない」（3）。'][t]];
+}
+/* ---------- 割合（2）（解説プリント16）：倍・1より大きい割合・歩合と百分率・何％引きか・何倍にあたるか・続けて引く・のこり ---------- */
+const W2T = [['赤いテープ', '白いテープ', 'm'], ['兄の体重', '弟の体重', 'kg'], ['大きい水そうの水', '小さい水そうの水', 'L'], ['ケーキのねだん', 'クッキーのねだん', '円']];
+const W2B = [[8, 12, 16, 20, 24, 40], [24, 28, 32, 36, 40], [20, 30, 40, 50, 60, 80], [120, 160, 200, 240, 300, 400]];
+const W2R = [250, 400, 500, 600, 750, 800, 1200, 1250, 1400, 1500, 1600, 1750, 1800, 2500, 3500]; // 倍 × 1000
+const W2C = [['ゴム', 'ゴムA', 'ゴムB', 'cm', 'のびた', 'よくのびる'], ['ねだん', 'パン', 'ケーキ', '円', '値上がりした', '大きく値上がりした']];
+const W2S = [['夏', '冬'], ['犬', 'ねこ'], ['算数', '体育'], ['赤', '青']];
+function genWari2() {
+  const k = 'wari2', t = ri(0, 12);
+  if (t <= 2) { const c = ri(0, W2T.length - 1); let M, R; do { M = pick(W2B[c]); R = pick(W2R); } while (M * R % 1000 || (c === 1 && (R > 1500 || R <= 1000))); return {k, t, c, M, R}; }
+  if (t === 3) {
+    const s = ri(0, 1); let a0, a1, b0, b1;
+    do {
+      if (s === 0) { a0 = pick([10, 15, 20, 25, 30]); b0 = pick([20, 30, 40, 50, 60]); a1 = a0 * pick([150, 200, 250, 300, 400]) / 100; b1 = b0 * pick([150, 200, 250, 300]) / 100; }
+      else { a0 = pick([80, 100, 120, 150, 200]); b0 = pick([300, 400, 500, 600]); a1 = a0 * pick([120, 130, 140, 150, 160]) / 100; b1 = b0 * pick([110, 120, 125, 130]) / 100; }
+    } while (a1 % 1 || b1 % 1 || a0 === b0 || a1 * b0 === b1 * a0 || (a1 / a0 > b1 / b0) === (a1 - a0 > b1 - b0));
+    return {k, t, s, a0, a1, b0, b1};
+  }
+  if (t === 4) { let M, P; do { M = pick([20, 25, 40, 50, 60, 80]); P = pick([105, 110, 115, 120, 125, 130, 135, 140, 145, 150, 160]); } while (M * P % 100); return {k, t, s: ri(0, 1), M, P}; }
+  if (t === 5 || t === 6) { const w = ri(0, 9), u = ri(0, 9), c = t === 6 && Math.random() < 0.6 ? ri(1, 9) : 0; return w + u === 0 ? genWari2() : {k, t, w, u, c}; }
+  if (t === 7) {
+    const s = ri(0, 1); let M, P;
+    do { if (s === 0) { M = pick([800, 1000, 1200, 1500, 2000, 2400, 2500, 3000, 3500, 4000, 5000]); P = pick([5, 10, 15, 20, 25, 30, 40, 50]); } else { M = pick([200, 250, 300, 320, 400, 500, 600, 800]); P = pick([5, 10, 12, 15, 20, 25, 30, 40]); } } while (M * P % 100);
+    return {k, t, s, M, P};
+  }
+  if (t === 8) {
+    const s = ri(0, 1); let M, P;
+    do { if (s === 0) { M = pick([200, 240, 300, 360, 400, 500]); P = pick([10, 15, 20, 25, 30, 50]); } else { M = pick([1000, 1200, 1600, 2000, 3000, 4000, 20000, 30000]); P = pick([10, 15, 20, 25, 30, 40]); } } while (M * P % 100);
+    return {k, t, s, M, P};
+  }
+  if (t === 9) { let M, P1, P2; do { M = pick([1000, 1500, 2000, 2400, 3000, 4000, 5000, 6000]); P1 = pick([10, 20, 25, 30, 40]); P2 = pick([10, 20]); } while (M * (100 - P1) * (100 - P2) % 10000); return {k, t, M, P1, P2}; }
+  if (t === 10) { let N, x, y; do { N = pick([40, 50, 80, 100, 120, 150, 160, 200, 250, 300, 400]); x = ri(2, 9) * 5; y = ri(2, 9) * 5; } while (x + y >= 90 || N * (100 - x - y) % 100); return {k, t, c: ri(0, W2S.length - 1), N, x, y}; }
+  if (t === 11) { let M, w, u; do { M = pick([1200, 1600, 2000, 2400, 3000, 3600, 4000, 5000, 6000, 8000]); w = ri(1, 4); u = pick([0, 5]); } while (M * (100 - w * 10 - u) % 100); return {k, t, M, w, u}; }
+  const s = ri(0, 2); return {k, t, s, X: pick([400, 600, 800, 1000, 2000]), P: s === 1 ? pick([5, 10, 15, 20, 25, 30, 50]) : s === 0 ? pick([5, 10, 15, 20, 25, 30, 35, 40]) : ri(1, 4)};
+}
+const w2Pct = p => p.w * 10 + p.u + p.c / 10; // 歩合 → 百分率
+function wari2Q(p) {
+  const t = p.t;
+  if (t <= 2) {
+    const [a, b, u] = W2T[p.c], C = p.M * p.R / 1000, r = decS(p.R, 3);
+    if (t === 0) return `${a}は ${C}${u}、${b}は ${p.M}${u} です。${a}は、${b}の何倍ですか。`;
+    if (t === 1) return `${b}は ${p.M}${u} です。${a}は、${b}の ${r}倍 です。${a}は何${u}ですか。`;
+    return `${a}は ${C}${u} で、これは${b}の ${r}倍 です。${b}は何${u}ですか。`;
+  }
+  if (t === 3) { const c = W2C[p.s]; return `${c[1]}は ${p.a0}${c[3]} が ${p.a1}${c[3]} に、${c[2]}は ${p.b0}${c[3]} が ${p.b1}${c[3]} に${c[4].replace('した', 'しました').replace('のびた', 'のびました')}。もとの${c[0] === 'ゴム' ? '長さ' : 'ねだん'}をもとにして倍でくらべると、${c[5]}といえるのはどちらですか。<br><small class="hint">${c[1]}なら 1、${c[2]}なら 2 を入れよう</small>`; }
+  if (t === 4) return `定員 ${p.M}人の${p.s ? '電車' : 'バス'}に ${p.M * p.P / 100}人 乗っています。乗っている人数は、定員の何％ですか。`;
+  if (t === 5) return `${buaiS(p.w, p.u, 0)} は何％ですか。`;
+  if (t === 6) return `${decS(w2Pct(p) * 10, 1)}% を歩合（割・分・厘）で表しましょう。<br><small class="hint">0のところは空けておいてもいいよ</small>`;
+  if (t === 7) return p.s === 0 ? `${p.M}円の品物を ${p.M * (100 - p.P) / 100}円 で買いました。何％引きで買いましたか。` : `子ども会の参加者は、去年 ${p.M}人、今年 ${p.M * (100 + p.P) / 100}人 でした。今年は去年より何％増えましたか。`;
+  if (t === 8) return p.s === 0 ? `ジュースが、これまでより ${p.P}% 増量して 1本 ${p.M * (100 + p.P) / 100}mL 入りになりました。これまでは 1本何mL 入りでしたか。` : `自転車を、もとのねだんの ${p.P}% 引きで買うと、代金は ${p.M * (100 - p.P) / 100}円 でした。もとのねだんは何円ですか。`;
+  if (t === 9) return `定価 ${p.M}円のくつが ${p.P1}% 引きになっています。レジで、そのねだんからさらに ${p.P2}% 引きになりました。代金は何円ですか。`;
+  if (t === 10) { const [x, y] = W2S[p.c]; return `5年生 ${p.N}人に、いちばんすきなものを1つ聞きました。「${x}」と答えた人は ${p.x}%、「${y}」と答えた人は ${p.y}% でした。それ以外を答えた人は何人ですか。`; }
+  if (t === 11) return `${p.M}円のかばんを ${buaiS(p.w, p.u, 0)}引き で買いました。代金は何円ですか。`;
+  if (p.s === 0) return `ねだんが ${p.X}円のケーキを ${p.P}% 引きで買います。代金は、もとのねだんの何倍ですか。<br><small class="hint">代金ではなく「何倍」を答えよう</small>`;
+  if (p.s === 1) return `ジュースが、これまでより ${p.P}% 増量して売られています。いまの量は、これまでの量の何倍ですか。<br><small class="hint">量ではなく「何倍」を答えよう</small>`;
+  return `${p.X}円のシャツを ${p.P}割引きで買います。代金は、もとのねだんの何倍ですか。<br><small class="hint">代金ではなく「何倍」を答えよう</small>`;
+}
+function wari2Ans(p) {
+  const t = p.t, u = (W2T[p.c] || [])[2];
+  if (t === 0) return {f: 'dec', v: p.R, unit: '倍'};
+  if (t === 1) return {f: 'dec', v: p.M * p.R, unit: u};
+  if (t === 2) return {f: 'dec', v: p.M * 1000, unit: u};
+  if (t === 3) { const A = p.a1 * p.b0 > p.b1 * p.a0; return {f: 'dec', v: A ? 1000 : 2000, lab: W2C[p.s][A ? 1 : 2]}; }
+  if (t === 4) return {f: 'dec', v: p.P * 1000, unit: '%'};
+  if (t === 5) return {f: 'dec', v: (p.w * 10 + p.u) * 1000, unit: '%'};
+  if (t === 6) return {f: 'buai', w: p.w, b: p.u, c: p.c};
+  if (t === 7) return {f: 'dec', v: p.P * 1000, unit: p.s === 0 ? '%引き' : '%'};
+  if (t === 8) return {f: 'dec', v: p.M * 1000, unit: p.s === 0 ? 'mL' : '円'};
+  if (t === 9) return {f: 'dec', v: p.M * (100 - p.P1) * (100 - p.P2) / 10, unit: '円'};
+  if (t === 10) return {f: 'dec', v: p.N * (100 - p.x - p.y) * 10, unit: '人'};
+  if (t === 11) return {f: 'dec', v: p.M * (100 - p.w * 10 - p.u) * 10, unit: '円'};
+  return {f: 'dec', v: p.s === 1 ? (100 + p.P) * 10 : p.s === 0 ? (100 - p.P) * 10 : (10 - p.P) * 100, unit: '倍'};
+}
+function wari2Expl(p) {
+  const t = p.t, A = wari2Ans(p), a = decS(A.v, 3), d = x => decS(x * 10, 3); // d(百分率) → 小数の文字
+  if (t <= 2) { const C = p.M * p.R / 1000, r = decS(p.R, 3); return [`何倍か ＝ くらべる量 ÷ もとにする量。${C} ÷ ${p.M} ＝ ${a} です。`, `くらべる量 ＝ もとにする量 × 倍。${p.M} × ${r} ＝ ${a} です。`, `もとにする量がわからないので □ を使う。□ × ${r} ＝ ${C}、□ ＝ ${C} ÷ ${r} ＝ ${a} です。`][t]; }
+  if (t === 3) { const c = W2C[p.s], ra = p.a1 / p.a0, rb = p.b1 / p.b0; return `${c[1]} ${p.a1} ÷ ${p.a0} ＝ ${+ra.toFixed(3)}倍、${c[2]} ${p.b1} ÷ ${p.b0} ＝ ${+rb.toFixed(3)}倍。倍が大きいのは ${A.lab}。差（${p.a1 - p.a0} と ${p.b1 - p.b0}）でくらべると答えがかわるので注意。`; }
+  if (t === 4) return `もとにする量は定員の ${p.M}人。${p.M * p.P / 100} ÷ ${p.M} ＝ ${decS(p.P * 10, 3)}、× 100 で ${p.P}% です。100% をこえてもよい。`;
+  if (t === 5) return `1割 ＝ 10%、1分 ＝ 1% です。${p.w ? p.w + '割 ＝ ' + p.w * 10 + '%' : ''}${p.w && p.u ? '、' : ''}${p.u ? p.u + '分 ＝ ' + p.u + '%' : ''}。あわせて ${p.w * 10 + p.u}% です。`;
+  if (t === 6) return '10% ＝ 1割、1% ＝ 1分、0.1% ＝ 1厘 です。';
+  if (t === 7) return p.s === 0 ? `ちがい ${p.M} − ${p.M * (100 - p.P) / 100} ＝ ${p.M * p.P / 100}（円）。割合 ＝ ちがい ÷ もとにする量。${p.M * p.P / 100} ÷ ${p.M} ＝ ${d(p.P)} → ${p.P}% 引き。` : `ふえた人数 ${p.M * (100 + p.P) / 100} − ${p.M} ＝ ${p.M * p.P / 100}（人）。もとにする量は去年。${p.M * p.P / 100} ÷ ${p.M} ＝ ${d(p.P)} → ${p.P}%。`;
+  if (t === 8) return p.s === 0 ? `いまの量は、これまでの（1 ＋ ${d(p.P)}）倍 ＝ ${d(100 + p.P)}倍。□ × ${d(100 + p.P)} ＝ ${p.M * (100 + p.P) / 100}、□ ＝ ${p.M * (100 + p.P) / 100} ÷ ${d(100 + p.P)} ＝ ${a}。答えはいまの量より小さくなるはず。` : `代金は、もとのねだんの（1 − ${d(p.P)}）倍 ＝ ${d(100 - p.P)}倍。□ × ${d(100 - p.P)} ＝ ${p.M * (100 - p.P) / 100}、□ ＝ ${p.M * (100 - p.P) / 100} ÷ ${d(100 - p.P)} ＝ ${a}。答えは代金より少し大きくなるはず（0 の数を見直そう）。`;
+  if (t === 9) { const m = p.M * (100 - p.P1) / 100; return `${p.M} × ${d(100 - p.P1)} ＝ ${m}。そのねだんの ${p.P2}% 引きなので ${m} × ${d(100 - p.P2)} ＝ ${a}。${p.P1 + p.P2}% 引き（${p.M * (100 - p.P1 - p.P2) / 100}円）とはちがいます。`; }
+  if (t === 10) { const r = 100 - p.x - p.y; return `のこりの割合 100 − ${p.x} − ${p.y} ＝ ${r}（%）。${p.N} × ${d(r)} ＝ ${a} です。`; }
+  if (t === 11) { const r = 100 - p.w * 10 - p.u; return `${buaiS(p.w, p.u, 0)}引きは、もとの（1 − ${d(p.w * 10 + p.u)}）倍 ＝ ${d(r)}倍。${p.M} × ${d(r)} ＝ ${a} です。`; }
+  if (p.s === 1) return `${p.P}% 増量は、これまでの（1 ＋ ${d(p.P)}）倍 ＝ ${a}倍 です。量（mL）ではなく倍を答えます。`;
+  if (p.s === 0) return `${p.P}% 引きの代金は、もとのねだんの（1 − ${d(p.P)}）倍 ＝ ${a}倍 です。代金（円）ではなく倍を答えます。`;
+  return `${p.P}割引きの代金は、もとのねだんの（1 − ${decS(p.P * 100, 3)}）倍 ＝ ${a}倍 です。代金（円）ではなく倍を答えます。`;
+}
+function wari2Hint(p) {
+  const t = p.t;
+  return [hLoc('wari2', [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3][t], ['ポイント2と例題2・3', 'ポイント3と例題4', 'ポイント3と例題5', p.s ? 'ポイント1と例題6' : 'ポイント1と例題1', 'ポイント4と例題7', 'ポイント5と例題8', 'ポイント5と例題9', p.s ? 'ポイント7と例題12' : 'ポイント7と例題11', 'ポイント8と例題13', 'ポイント9と例題14', 'ポイント10と例題15', '例題16', 'ポイント8と例題13の①'][t]),
+    ['くらべる量 ÷ もとにする量。「〜の何倍」の「〜」がもとにする量だよ。1 より小さくなることもあるよ。', 'くらべる量 ＝ もとにする量 × 倍。', 'もとにする量がわからないね。□ × 倍 ＝ くらべる量 の式にして、わり算でもどそう。', 'それぞれ「あと ÷ もと」で何倍か出して、大きいほうをえらぼう。差でくらべないでね。',
+     '乗っている人数 ÷ 定員。出た小数に 100 をかけよう。100% をこえてもいいよ。', '1割 ＝ 10%、1分 ＝ 1%。', '10% → 1割、1% → 1分、0.1% → 1厘。',
+     p.s ? 'ふえた人数 ÷ 去年の人数。今年の人数でわらないでね。' : 'まず何円安くなったか出して、もとのねだんでわろう。',
+     p.s ? 'いまの量は、これまでの（1 ＋ 増えた割合）倍。いまの量 ÷ その倍 で、これまでの量になるよ。' : '代金は、もとのねだんの（1 − 引いた割合）倍。代金 ÷ その倍。答えは代金より大きくなるはず。',
+     'まず1回目の引いたねだんを出そう。2回目は、そのねだんがもとにする量だよ。', '全体は 100%。のこりの割合を出してから、全体の人数にかけよう。', `${p.w}割${p.u ? p.u + '分' : ''}引きは、もとの（1 − 引いた割合）倍。歩合は小数になおそう。`,
+     '「○% 引き」は（1 − ○÷100）倍、「○% 増量」は（1 ＋ ○÷100）倍。答えは倍の数だよ。'][t]];
 }
 /* ---------- 平均とその利用（解説プリント11） ---------- */
 const HK0 = [['ひまわりの高さ', 'cm', '本', 150, 210], ['たまごの重さ', 'g', 'こ', 55, 68], ['テストの点数', '点', '回', 60, 100], ['みかんの重さ', 'g', 'こ', 90, 120], ['なわとびでとんだ回数', '回', '回', 30, 90]];
@@ -2039,6 +2137,7 @@ function genMath(k) {
   if (k === 'graf') return genGraf();
   if (k === 'men') return genMen();
   if (k === 'heikin') return genHeikin();
+  if (k === 'wari2') return genWari2();
   if (k === 'dkake') return genDkake();
   if (k === 'dwari') return genDwari();
   if (k === 'tani') {
@@ -2115,6 +2214,7 @@ function mathAns(p) {
   if (k === 'graf') return grafAns(p);
   if (k === 'men') return menAns(p);
   if (k === 'heikin') return heikinAns(p);
+  if (k === 'wari2') return wari2Ans(p);
   if (k === 'dkake') return dkAns(p);
   if (k === 'dwari') return dwAns(p);
   if (k === 'dmul') return {f:'dec', v: p.x * p.y * 10};
@@ -2122,7 +2222,7 @@ function mathAns(p) {
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5);
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5);
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -2184,6 +2284,7 @@ function probH(p) {
   if (k === 'graf') return grafQ(p);
   if (k === 'men') return menQ(p);
   if (k === 'heikin') return heikinQ(p);
+  if (k === 'wari2') return wari2Q(p);
   if (k === 'dkake') return dkQ(p);
   if (k === 'dwari') return dwQ(p);
   if (k === 'custom') return esc(p.q);
@@ -2260,13 +2361,14 @@ function explH(p) {
   if (k === 'graf') return grafExpl(p);
   if (k === 'men') return menExpl(p);
   if (k === 'heikin') return heikinExpl(p);
+  if (k === 'wari2') return wari2Expl(p);
   if (k === 'dkake') return dkExpl(p);
   if (k === 'dwari') return dwExpl(p);
   if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -2301,6 +2403,7 @@ function hintOf(p) {
   if (k === 'graf') return grafHint(p);
   if (k === 'men') return menHint(p);
   if (k === 'heikin') return heikinHint(p);
+  if (k === 'wari2') return wari2Hint(p);
   if (k === 'dkake') return dkHint(p);
   if (k === 'dwari') return dwHint(p);
   if (k === 'setsu') {
@@ -2729,7 +2832,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-12" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版12（算数に「小数のわり算（いろいろ）」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-13" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版13（算数に「割合（2）」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
