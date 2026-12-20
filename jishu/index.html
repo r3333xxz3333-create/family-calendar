@@ -775,7 +775,7 @@ async function importTsuika() {
           else if (how === 'now' && !['active', 'wait'].includes(same.status)) Object.assign(n, {status:'active', stage:0, due:nowDue});
           // もう出し直しに入っていて、まだ一度も○になっていない字は、start の日まで前に出す（その日にもう答えた字は動かさない）
           else if (how === 'now' && okS && same.status === 'active' && !(same.stage > 0) && same.due > nowDue && !ansOn(same.id, t)) n.due = nowDue;
-          S.items[n.id] = n; writes.push(() => rput('items', n)); changed++;
+          S.items[n.id] = n; writes.push(() => rput('items', n)); changed++; if (x.type === 'k') kanji.push(x.a);
           for (const e of r.extra) {
             if (nAns(e.id)) { if (e.status !== 'done') { const d = {...e, status:'done', due:''}; S.items[d.id] = d; writes.push(() => rput('items', d)); } }
             else { delete S.items[e.id]; writes.push(() => rdel('items', e.id)); }
@@ -1127,8 +1127,8 @@ function seeH(it) {
     const say = 'speechSynthesis' in window ? `<button class="btn" data-act="sayit" data-id="${esc(it.id)}">発音を聞く</button>` : '';
     return `<p class="ans en" style="text-align:center">${esc(it.a)}</p><p class="q" style="text-align:center">${esc(it.r)}</p>${it.s ? `<p class="q sm en">${esc(it.s)}</p>` : ''}<div class="row" style="justify-content:center">${say}</div><p class="hint">つづりをよく見て、声に出して言ってみよう。</p>`;
   }
-  const chars = [...it.a];
-  return `<div class="row" style="justify-content:center;gap:12px">${chars.map(ch => soData(ch) ? soSvg(ch, 150) : `<span class="ans">${esc(ch)}</span>`).join('')}</div><p class="ans" style="text-align:center;margin:6px 0">${esc(it.a)}<br><small style="font-size:22px">${esc(it.r)}</small></p>${it.s && it.s.includes(it.a) ? `<p class="hint">例文</p><p class="q">${sentence(it, 'a')}</p>` : ''}<p class="hint">赤い数字が書き順です。指でなぞってみてから、書いてみよう。</p>`;
+  const chars = [...it.a]; soFetch(it.a);
+  return `<div class="row" style="justify-content:center;gap:12px">${chars.map(ch => soData(ch) ? soSvg(ch, 150) : `<span class="ans" data-so="${esc(ch)}" data-sz="150">${esc(ch)}</span>`).join('')}</div><p class="ans" style="text-align:center;margin:6px 0">${esc(it.a)}<br><small style="font-size:22px">${esc(it.r)}</small></p>${it.s && it.s.includes(it.a) ? `<p class="hint">例文</p><p class="q">${sentence(it, 'a')}</p>` : ''}<p class="hint">赤い数字が書き順です。指でなぞってみてから、書いてみよう。</p>`;
 }
 function renderLearn(force) {
   const t = today(), box = $('#learn'), qd = isRest(t) || TAB === 'm' ? null : activeQ() || aheadLim(), list = qd ? learnLeft(qd).filter(i => i.type === TAB) : [], all = qd ? learnFor(qd).filter(i => i.type === TAB) : [];
@@ -2083,8 +2083,9 @@ function soCheck(ch, strokes, sv) {
   return out;
 }
 function soCompareH(word, a) {
-  const chars = [...word], st = a ? a.strokes || [] : [], sv = a ? a.sv || 2 : 2, any = chars.some(soData);
-  return `<p class="hint">きみの書き順（赤い数字が書いた順）${any ? '　／　正しい書き順' : ''}</p><div class="row">${chars.map((ch, i) => `<div class="sop"><span data-sv="${sv}" data-num="1" data-strokes="${esc(JSON.stringify([st[i] || []]))}">${miniHTML(1, '')}</span>${soSvg(ch, 88)}</div>`).join('')}</div>`;
+  const chars = [...word], st = a ? a.strokes || [] : [], sv = a ? a.sv || 2 : 2, any = chars.some(soData) || !!API;
+  soFetch(word);
+  return `<p class="hint">きみの書き順（赤い数字が書いた順）${any ? '　／　正しい書き順' : ''}</p><div class="row">${chars.map((ch, i) => `<div class="sop"><span data-sv="${sv}" data-num="1" data-strokes="${esc(JSON.stringify([st[i] || []]))}">${miniHTML(1, '')}</span>${soData(ch) ? soSvg(ch, 88) : `<span data-so="${esc(ch)}" data-sz="88"></span>`}</div>`).join('')}</div>`;
 }
 function soNotesH(word, a) {
   if (!a || !a.strokes) return '';
@@ -2094,6 +2095,20 @@ function soNotesH(word, a) {
   return `<p class="note">書き順の目安（機械で見た参考です。最後はおうちの人が見て決めてください）<br>${bad.length ? bad.map(([ch, l]) => esc(ch) + '：' + l.map(esc).join('、')).join('<br>') : '気になるところは見つかりませんでした。'}</p>`;
 }
 const soTried = new Set();
+/* 書き順の入っていない字（組みこみの字にない字）は、その字が画面に出たときに KanjiVG から読みこむ（版35）。
+   版34までは、問題の取りこみで新しく作った字と、おうちの人の採点の画面でしか読みこんでいなかったので、「往復」のように上書きで入った字や
+   おためしにまねで入った字は、覚える字の画面や答えの画面で書き順が出なかった。読みこめたら、その場で書き順の絵に入れかえる。
+   書き順のデータ（settings の 'so-字'）は、使う人みんなで同じ。 */
+function soShow(ch) {
+  document.querySelectorAll('[data-so]').forEach(el => { if (el.dataset.so === ch && soData(ch)) el.outerHTML = soSvg(ch, +el.dataset.sz || 88); });
+}
+function soPrefetch() { // これから出る漢字（今週・来週の覚える字、出し直し、週末テスト）の書き順を先に読みこんでおく
+  if (!API) return;
+  const t = today(), end = addDays(t, 14);
+  const w = items().filter(i => i.type === 'k' && i.status !== 'cand' && ((i.learnOn && lday(i) >= monOf(t) && lday(i) <= end) || i.status === 'active' || i.status === 'wait' || i.wt));
+  const s = [...new Set(w.flatMap(i => [...i.a]))].filter(ch => /\p{Script=Han}/u.test(ch) && !soData(ch)).join('');
+  if (s) soFetch(s);
+}
 async function soFetch(word) {
   if (!API) return;
   for (const ch of new Set([...word])) {
@@ -2105,7 +2120,7 @@ async function soFetch(word) {
       const doc = new DOMParser().parseFromString(await r.text(), 'image/svg+xml');
       const d = [...doc.querySelectorAll('path')].map(el => [+(/-s(\d+)$/.exec(el.getAttribute('id') || '') || [0, 0])[1], el.getAttribute('d')]).filter(x => x[0] && x[1]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
       const n = [...doc.querySelectorAll('text')].map(el => { const m = /matrix\(1 0 0 1 ([\d.\-]+) ([\d.\-]+)\)/.exec(el.getAttribute('transform') || ''); return m ? [+el.textContent, +(+m[1]).toFixed(1), +(+m[2]).toFixed(1)] : null; }).filter(Boolean).sort((x, y) => x[0] - y[0]).map(x => [x[1], x[2]]);
-      if (d.length) { put('settings', {id: 'so-' + ch, c: ch, d, n: n.length === d.length ? n : undefined}); delete soCache[ch]; }
+      if (d.length) { put('settings', {id: 'so-' + ch, c: ch, d, n: n.length === d.length ? n : undefined}); delete soCache[ch]; soShow(ch); }
     } catch (e) {}
   }
 }
@@ -4999,12 +5014,12 @@ $('#connoff').addEventListener('click', () => {
     $('#demoday').innerHTML = `<option value="">ほんとうの今日</option>` + opts.map(d => `<option value="${d}">${esc(jd(d))}</option>`).join('');
     $('#demoday').addEventListener('change', e => { dayOverride = e.target.value; resetRev(); kgKeys(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; render(); toast('「' + jd(today()) + '」としてためします'); });
   }
-  ensureMath(); render();
+  ensureMath(); render(); setTimeout(soPrefetch, 3000);
   if (multiUser() && !userPicked) openPick(); // 人が2人以上いて、この端末でまだ選んでいないとき
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-34" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版34（今週の覚える漢字・英単語を、出題日より前に先取りできるようにした）</p>
+<p class="hint" id="ver" data-ver="20261221-35" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版35（覚える字や答えの画面で、書き順が入っていない字は、その場で読みこんで出すようにした）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
