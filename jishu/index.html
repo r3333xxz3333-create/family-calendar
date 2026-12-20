@@ -283,6 +283,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
    <div id="week"></div>
    <h2>週ごとの算数の単元 <small>その週に出す単元を選ぶ</small></h2>
    <div id="wunit"></div>
+   <h2>勉強しない日 <small>行事などで勉強できない平日</small></h2>
+   <div id="offday"></div>
    <h2>算数の記録 <small>この1週間</small></h2>
    <div id="mathlog"></div>
    <h2>よくまちがえるもの</h2>
@@ -309,7 +311,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
    <div id="mastered"></div>
    <h2>設定</h2>
    <div class="card">
-    <p class="note" style="margin-top:0"><b>ルール</b><br>・ノルマは月〜金で、毎日のプリントと算数の問題です。<br>・その日のノルマと出し直しがおわったら、つぎの平日の分を先にやれます（金曜の分まで）。<br>・漢字・英単語の出し直しは、決まった日より前には出ません。<br>・覚える字は、漢字・英単語それぞれ1週間に10こまでです。<br>・週末テストは土曜から開きます。中身は、その週に覚えた字（10こ）と、先週のテストで○にならなかった字（繰り越し）です。英単語は書きと発音をテストします。<br>・週末テストでまちがえた字は、つぎの週のテストに繰り越し、つぎの月曜から出し直しにも入ります。</p>
+    <p class="note" style="margin-top:0"><b>ルール</b><br>・ノルマは月〜金で、毎日のプリントと算数の問題です。<br>・その日のノルマと出し直しがおわったら、つぎの平日の分を先にやれます（金曜の分まで）。<br>・漢字・英単語の出し直しは、決まった日より前には出ません。<br>・覚える字は、漢字・英単語それぞれ1週間に10こまでです。<br>・週末テストは土曜から開きます。中身は、その週に覚えた字（10こ）と、先週のテストで○にならなかった字（繰り越し）です。英単語は書きと発音をテストします。<br>・週末テストでまちがえた字は、つぎの週のテストに繰り越し、つぎの月曜から出し直しにも入ります。<br>・「勉強しない日」にした平日は、ノルマ・覚える字・出し直しが出ません。その日の分は、つぎの勉強の日に出ます。</p>
     <label for="setprints">毎日のプリント（1行に1つ）</label>
     <textarea id="setprints" rows="3"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn main" id="saveprints">保存する</button></div>
@@ -386,6 +388,21 @@ const isWE = s => dow(s) === 0 || dow(s) === 6;
 const monOf = s => addDays(s, -((dow(s) + 6) % 7));
 const friOf = s => addDays(monOf(s), 4);
 const GAP = [1, 2, 4];
+/* ---------- 勉強しない日（お休みの日） ----------
+ おうちの人が選んだ平日。記録の settings の 'off' 行に {d: ['YYYY-MM-DD', …]} で入れる。
+ ・その日は週末と同じで、ノルマ（プリント・算数）・覚える字・出し直しを出さない。先取りもその日をとばす。
+ ・お休みにしたとき、その日から先の「まだ書いていない覚える字」は、1つ先の勉強日へずらす（learnOn を書きかえる。offShift）。
+   1日に覚える数はふえない。取り消したときは、1つ前の勉強日へもどす。
+   すでに書きはじめた字や、過ぎた日の字は書きかえず、lday() でつぎの勉強日に出す。
+ ・出し直しの間隔はカレンダーの日数のまま。休みの日に来る分は、つぎの勉強日に出る（早まることはない）。 */
+let OFFC = {row: undefined, set: new Set()};
+const offS = () => { const r = S.settings.off; if (r !== OFFC.row) OFFC = {row: r, set: new Set(r && Array.isArray(r.d) ? r.d : [])}; return OFFC.set; };
+const isOff = s => !!s && !isWE(s) && offS().has(s);
+const isRest = s => isWE(s) || isOff(s);
+const nextStudy = d => { let x = d; for (let g = 0; g < 400 && isRest(x); g++) x = addDays(x, 1); return x; };
+const lday = i => i.learnOn && isOff(i.learnOn) ? nextStudy(i.learnOn) : i.learnOn || '';
+const dueShow = d => d && isOff(d) ? nextStudy(d) : d;
+const prevStudy = d => { let x = addDays(d, -1); for (let g = 0; g < 400 && isRest(x); g++) x = addDays(x, -1); return x; };
 const STAGE = ['1回目・つぎの日', '2回目・3日後', '3回目・1週間後'];
 const DEF_PRINTS = ['自主学習プリント'];
 const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -547,7 +564,7 @@ const answers = () => Object.values(S.answers);
 const setting = () => S.settings.main || {id:'main'};
 const prints = () => { const p = setting().prints; return Array.isArray(p) && p.length ? p : DEF_PRINTS; };
 const day = d => S.days['d' + d] || {id:'d' + d, d, prints:{}, memo:'', stamp:false};
-const dueList = () => items().filter(i => i.status === 'active' && i.due && i.due <= today()).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : a.id < b.id ? -1 : 1);
+const dueList = () => isOff(today()) ? [] : items().filter(i => i.status === 'active' && i.due && i.due <= today()).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : a.id < b.id ? -1 : 1);
 const waiting = () => answers().filter(a => a.strokes && !a.grade && !a.auto).sort((a, b) => a.t < b.t ? -1 : 1);
 function advance(it, ok, base) {
   const n = {...it};
@@ -738,17 +755,17 @@ function paintMinis(root) {
  4. 週末テストは土曜から。それより前には出ない。まちがえた字は、つぎの月曜から出し直しにもどる。 */
 const mathBase = () => { const s = mathSet(); return s.kinds.length ? s.n : 0; };
 const prDone = qd => prints().filter(x => day(qd).prints && day(qd).prints[x]).length;
-const quotaDone = qd => prDone(qd) >= prints().length && dailyDone(qd).length >= mathBase() && learnLeft(qd).length === 0;
+const quotaDone = qd => isOff(qd) || prDone(qd) >= prints().length && dailyDone(qd).length >= mathBase() && learnLeft(qd).length === 0;
 const aheadLim = () => { const t = today(), a = day(t).ahead; return a && a > t && a <= friOf(t) ? a : t; };
 function activeQ() {
-  const t = today(); if (isWE(t)) return null;
+  const t = today(); if (isRest(t)) return null;
   for (let q = t, lim = aheadLim(); q <= lim; q = addDays(q, 1)) if (!quotaDone(q)) return q;
   return null;
 }
-const curQ = () => activeQ() || (isWE(today()) ? null : aheadLim());
+const curQ = () => activeQ() || (isRest(today()) ? null : aheadLim());
 function nextAhead() {
-  const t = today(); if (isWE(t) || activeQ() || dueList().length) return null;
-  const n = addDays(aheadLim(), 1); return n <= friOf(t) ? n : null;
+  const t = today(); if (isRest(t) || activeQ() || dueList().length) return null;
+  const n = nextStudy(addDays(aheadLim(), 1)); return n <= friOf(t) ? n : null;
 }
 const wtMon = () => isWE(today()) ? monOf(today()) : null;
 /* 週末テストの中身
@@ -774,7 +791,7 @@ function wtInfo(mon) {
   else {
     const fri = addDays(mon, 4), pm = addDays(mon, -7), okd = new Set();
     ids = new Set();
-    items().forEach(i => { if (isKE(i) && i.status !== 'cand' && i.learnOn && i.learnOn >= mon && i.learnOn <= fri) ids.add(i.id); });
+    items().forEach(i => { const L = lday(i); if (isKE(i) && i.status !== 'cand' && L && L >= mon && L <= fri) ids.add(i.id); });
     wtDone(pm).forEach(a => { if (resultOf(a) === 'ok') okd.add(a.item); });
     wtInfo(pm).list.forEach(i => { if (!okd.has(i.id) && !ids.has(i.id)) { ids.add(i.id); carry.add(i.id); } });
   }
@@ -786,19 +803,19 @@ const wtCarry = mon => wtInfo(mon).carry;
 /* 覚える字の日を決める：平日に per こずつ（なし＝2こ、0＝同じ日にまとめる）。1週間（月〜金）に同じしゅるいは WK_N こまで。いっぱいの週は次の週へ。 */
 function learnPlanner(type, start, per) {
   const cnt = {}, pd = per === 0 ? WK_N : per || 2;
-  items().forEach(i => { if (i.type === type && i.learnOn && i.status !== 'cand') { cnt[i.learnOn] = (cnt[i.learnOn] || 0) + 1; const w = 'w' + monOf(i.learnOn); cnt[w] = (cnt[w] || 0) + 1; } });
-  let d = nextWD(start);
+  items().forEach(i => { const L = lday(i); if (i.type === type && L && i.status !== 'cand') { cnt[L] = (cnt[L] || 0) + 1; const w = 'w' + monOf(L); cnt[w] = (cnt[w] || 0) + 1; } });
+  let d = nextStudy(start); // 週末と勉強しない日はとばす
   return () => {
     for (let g = 0; g < 2000; g++) {
       const w = 'w' + monOf(d);
-      if ((cnt[w] || 0) >= WK_N) { d = nextWD(addDays(friOf(d), 3)); continue; }
-      if ((cnt[d] || 0) >= pd) { d = nextWD(addDays(d, 1)); continue; }
+      if ((cnt[w] || 0) >= WK_N) { d = nextStudy(addDays(friOf(d), 3)); continue; }
+      if ((cnt[d] || 0) >= pd) { d = nextStudy(addDays(d, 1)); continue; }
       cnt[d] = (cnt[d] || 0) + 1; cnt[w] = (cnt[w] || 0) + 1; return d;
     }
     return d;
   };
 }
-const learnWeekN = (type, mon) => items().filter(i => i.type === type && i.learnOn && i.status !== 'cand' && i.learnOn >= mon && i.learnOn <= addDays(mon, 4)).length;
+const learnWeekN = (type, mon) => items().filter(i => { const L = lday(i); return i.type === type && L && i.status !== 'cand' && L >= mon && L <= addDays(mon, 4); }).length;
 const wtDone = mon => answers().filter(a => a.mode === 'wk' && a.wk === mon);
 const wtLeft = () => { const m = wtMon(); if (!m) return []; const d = new Set(wtDone(m).map(a => a.item)); return wtItems(m).filter(i => !d.has(i.id)); };
 function renderQuota() {
@@ -811,6 +828,7 @@ function renderQuota() {
     box.innerHTML = `<div class="card quota"><b>週末はノルマはお休み</b><br>${all ? (left ? `週末テストが ${left} こ あります。` : '週末テストは おわり！') : '今週の週末テストはありません。'}${all ? `<br><span class="hint">漢字 ${lk} こ・英単語 ${all - lk} こ${cn ? `（うち先週から繰り越し ${cn} こ）` : ''}。英単語は書いたあと、発音もテストします。</span>` : ''}</div>`;
     return;
   }
+  if (isOff(t)) { const nx = nextStudy(t); box.innerHTML = `<div class="card quota fin"><b>きょうは お休みの日</b><br>おうちの人が「勉強しない日」にしました。ノルマも出し直しもありません。<br><span class="hint">きょうの分は、つぎの勉強の日（${esc(jd(nx))}）に出ます。</span></div>`; return; }
   const q = curQ(), act = activeQ(), nx = nextAhead(), base = mathBase(), dueN = dueList().length, fri = friOf(t);
   const line = qd => { const lf = learnFor(qd); return `${lf.length ? `覚える字 ${lf.length - learnLeft(qd).length}/${lf.length}　` : ''}プリント ${prDone(qd)}/${prints().length}${base ? `　算数 ${Math.min(dailyDone(qd).length, base)}/${base}` : ''}`; };
   let html;
@@ -818,7 +836,7 @@ function renderQuota() {
   else if (act) html = `<b>きょうのノルマ</b><br>${line(t)}${dueN ? `　出し直し のこり ${dueN}` : ''}`;
   else html = `<b>${q !== t ? esc(jd(q)) + 'の分まで おわり！' : 'きょうのノルマは おわり！'}</b>${dueN ? `<br>出し直しが のこり ${dueN} こ。おわったら、あしたの分を先にやれます。` : ''}`;
   if (nx) html += `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn main" data-act="ahead">${esc(jd(nx))}の分を先にやる</button></div>`;
-  else if (!act && !dueN && q >= fri) html += '<br><span class="hint">今週の分は ぜんぶ おわり。週末テストは土曜から。</span>';
+  else if (!act && !dueN && nextStudy(addDays(q, 1)) > fri) html += '<br><span class="hint">今週の分は ぜんぶ おわり。週末テストは土曜から。</span>';
   html += `<p class="hint" style="margin:8px 0 0">漢字・英単語の出し直しと週末テストは、先にはできません。</p>`;
   box.innerHTML = `<div class="card quota${act ? '' : ' fin'}">${html}</div>`;
 }
@@ -830,13 +848,13 @@ function renderQuota() {
  4. 平日は、今週の字を何回でも書いて練習できる（記録しない）。 */
 const isKE = x => x && (x.type === 'k' || x.type === 'e');
 const tries = id => answers().filter(a => a.mode === 'learn' && a.item === id);
-const learnFor = qd => items().filter(i => isKE(i) && i.learnOn === qd && i.status !== 'cand').sort((a, b) => a.id < b.id ? -1 : 1);
+const learnFor = qd => items().filter(i => isKE(i) && i.learnOn && lday(i) === qd && i.status !== 'cand').sort((a, b) => a.id < b.id ? -1 : 1);
 const learnLeft = qd => learnFor(qd).filter(i => tries(i.id).length < 2);
 const LQ = {cur:null, key:''}, PQ = {id:'', step:'w', strokes:null, key:''};
 function pracItems() {
   const t = today(), mon = monOf(t);
   const fri = addDays(mon, 4);
-  return items().filter(i => isKE(i) && i.status !== 'cand' && ((i.learnOn && i.learnOn >= mon && i.learnOn <= fri && tries(i.id).length > 0) || i.status === 'active' || i.status === 'wait'))
+  return items().filter(i => isKE(i) && i.status !== 'cand' && ((i.learnOn && lday(i) >= mon && lday(i) <= fri && tries(i.id).length > 0) || i.status === 'active' || i.status === 'wait'))
     .sort((a, b) => a.type === b.type ? (a.a < b.a ? -1 : 1) : a.type === 'k' ? -1 : 1);
 }
 function promptH(it) { return it.type === 'e' ? `<p class="q">${esc(it.r)}</p><p class="hint">英語で書こう。わくを押すと、大きなわくで書けます。</p>` : `<p class="q">${sentence(it, 'r')}</p><p class="hint">黄色のところを漢字で書こう。マスを押すと、大きなマスで書けます。</p>`; }
@@ -857,7 +875,7 @@ function seeH(it) {
   return `<div class="row" style="justify-content:center;gap:12px">${chars.map(ch => soData(ch) ? soSvg(ch, 150) : `<span class="ans">${esc(ch)}</span>`).join('')}</div><p class="ans" style="text-align:center;margin:6px 0">${esc(it.a)}<br><small style="font-size:22px">${esc(it.r)}</small></p>${it.s && it.s.includes(it.a) ? `<p class="hint">例文</p><p class="q">${sentence(it, 'a')}</p>` : ''}<p class="hint">赤い数字が書き順です。指でなぞってみてから、書いてみよう。</p>`;
 }
 function renderLearn(force) {
-  const t = today(), box = $('#learn'), qd = isWE(t) || TAB === 'm' ? null : activeQ() || aheadLim(), list = qd ? learnLeft(qd).filter(i => i.type === TAB) : [], all = qd ? learnFor(qd).filter(i => i.type === TAB) : [];
+  const t = today(), box = $('#learn'), qd = isRest(t) || TAB === 'm' ? null : activeQ() || aheadLim(), list = qd ? learnLeft(qd).filter(i => i.type === TAB) : [], all = qd ? learnFor(qd).filter(i => i.type === TAB) : [];
   $('#lnttl').textContent = TAB === 'e' ? 'きょう覚える英単語' : 'きょう覚える漢字';
   if (LQ.cur && S.items[LQ.cur.id] && S.items[LQ.cur.id].type !== TAB) LQ.cur = null;
   const show = !!qd && (all.length > 0 || !!LQ.cur);
@@ -883,7 +901,7 @@ function renderLearn(force) {
   paintMinis(box);
 }
 function renderPrac(force) {
-  const t = today(), box = $('#prac'), list = isWE(t) || TAB === 'm' ? [] : pracItems().filter(i => i.type === TAB);
+  const t = today(), box = $('#prac'), list = isRest(t) || TAB === 'm' ? [] : pracItems().filter(i => i.type === TAB);
   if (PQ.id && S.items[PQ.id] && S.items[PQ.id].type !== TAB) PQ.id = '';
   $('#prsec').hidden = !list.length; if (!list.length) { PQ.id = ''; return; }
   const it = PQ.id && S.items[PQ.id], R = RQ.p;
@@ -917,7 +935,7 @@ function setTab(v) {
   TAB = v; try { localStorage.setItem('jishu-tab', v); } catch (e) {}
 }
 function tabLeft(v) {
-  const t = today(), qd = isWE(t) ? null : activeQ() || aheadLim();
+  const t = today(), qd = isRest(t) ? null : activeQ() || aheadLim();
   if (v === 'm') { const act = activeQ(); return dueList().filter(i => i.type === 'm').length + (act ? Math.max(0, mathBase() - dailyDone(act).length) : 0); }
   return dueList().filter(i => i.type === v).length + (qd ? learnLeft(qd).filter(i => i.type === v).length : 0) + wtLeft().filter(i => i.type === v).length;
 }
@@ -937,8 +955,8 @@ function renderSum() {
 }
 function renderPrints() {
   const qd = curQ(), d = qd ? day(qd) : null, d0 = day(today());
-  $('#prsub').textContent = !qd ? '週末はお休み' : qd !== today() ? jd(qd) + 'の分（先取り）' : 'やったら押そう';
-  $('#prints').innerHTML = qd ? prints().map((p, i) => `<button class="chk" data-act="print" data-i="${i}" aria-pressed="${d.prints && d.prints[p] ? 'true' : 'false'}"><i></i>${esc(p)}</button>`).join('') : '<p class="hint">週末はプリントのノルマはありません。</p>';
+  $('#prsub').textContent = !qd ? (isOff(today()) ? 'きょうはお休みの日' : '週末はお休み') : qd !== today() ? jd(qd) + 'の分（先取り）' : 'やったら押そう';
+  $('#prints').innerHTML = qd ? prints().map((p, i) => `<button class="chk" data-act="print" data-i="${i}" aria-pressed="${d.prints && d.prints[p] ? 'true' : 'false'}"><i></i>${esc(p)}</button>`).join('') : `<p class="hint">${isOff(today()) ? 'きょうはお休みの日なので、' : '週末は'}プリントのノルマはありません。</p>`;
   const m = $('#memo'); if (document.activeElement !== m && m.value !== (d0.memo || '')) m.value = d0.memo || '';
 }
 function renderReview(force) { ['t', 'k', 'e', 'm'].forEach(q => renderRev(q, force)); }
@@ -956,7 +974,7 @@ function renderRev(q, force) {
   if (!cur) {
     if (q === 'm') { box.innerHTML = ''; return; }
     if (q === 't') { const wm = wtMon(), nm = TAB === 'e' ? '英単語' : '漢字', dn = wm ? wtDone(wm).filter(a => a.type === TAB) : []; box.innerHTML = `<div class="card done">${dn.length ? `週末テストの${nm}は おわり！おつかれさま<br><span class="hint">○か×かは、おうちの人が見て決めます</span>` : `今週の週末テストに${nm}はありません`}</div>`; return; }
-    box.innerHTML = `<div class="card done">きょうの${q === 'k' ? '漢字' : '英単語'}の出し直しは おわり<br><span class="hint">あしたは ${tmN} こ</span></div>`;
+    box.innerHTML = isOff(today()) ? `<div class="card done">きょうは お休みの日<br><span class="hint">${q === 'k' ? '漢字' : '英単語'}の出し直しは、つぎの勉強の日に出ます</span></div>` : `<div class="card done">きょうの${q === 'k' ? '漢字' : '英単語'}の出し直しは おわり<br><span class="hint">あしたは ${tmN} こ</span></div>`;
     return;
   }
   const it = S.items[cur.id], ty = q === 't' ? it.type : q;
@@ -1025,18 +1043,19 @@ function enWordsOn(d) {
 }
 function prWords(t) {
   const ids = new Set(enWordsOn(t).map(i => i.id));
-  items().forEach(i => { if (i.type === 'e' && (i.status === 'active' || i.status === 'wait' || (i.status === 'learn' && i.learnOn && i.learnOn <= t))) ids.add(i.id); });
+  items().forEach(i => { if (i.type === 'e' && (i.status === 'active' || i.status === 'wait' || (i.status === 'learn' && i.learnOn && lday(i) <= t))) ids.add(i.id); });
   return [...ids].map(id => S.items[id]).filter(Boolean).sort((x, y) => x.a < y.a ? -1 : 1);
 }
 const pvOf = (d, id) => (day(d).pv || {})[id] || null;
 const pvTxt = v => !v ? '' : v.best != null ? `いちばん ${v.best}点` : v.ok ? '聞き取れた' : '';
 /* 発音れんしゅうのカードは英語のつづりが見えるので、その日に書く英単語（出し直し・きょう覚える英単語・週末テスト）を書きおわってから開く */
 function enWriteLeft(t) {
-  const lv = isWE(t) ? [] : learnLeft(t).filter(i => i.type === 'e');
+  const lv = isRest(t) ? [] : learnLeft(t).filter(i => i.type === 'e');
   return {rev: dueOf('e').length, learn: lv.length, wt: wtLeft().filter(i => i.type === 'e').length};
 }
 function renderPron() {
   const t = today(), box = $('#pron'); if (!box) return;
+  if (isOff(t)) { box.innerHTML = ''; return; } // お休みの日は発音れんしゅうも出さない
   const ws = prWords(t), done = ws.filter(i => pronOf(t, i.id)).length;
   const say = 'speechSynthesis' in window;
   const L = enWriteLeft(t), nL = L.rev + L.learn + L.wt;
@@ -1304,6 +1323,38 @@ function wuSave(mon, us) {
   if (us) w[mon] = us;
   put('settings', {id:'weeks', w}); wuDirty = false; MS.math = null; mathKey = ''; $('#wunit').innerHTML = ''; render();
 }
+/* 勉強しない日を選ぶ画面：今週から4週間の平日を押して、休みにする・もどす（押すとすぐ保存）。それより先は日づけで入れる */
+function offSave(d, on) {
+  const keep = addDays(today(), -60), set = new Set([...offS()].filter(x => x >= keep));
+  if (on) set.add(d); else set.delete(d);
+  put('settings', {id:'off', d: [...set].sort()}); offShift(d, on); MS.math = null; mathKey = ''; LQ.key = ''; resetRev(); render();
+}
+function offShift(d, on) { // 勉強しない日を入れた・取り消したあと、まだ書いていない覚える字を1つ先（取り消しは1つ前）の勉強日へずらす
+  const t = today(), from = d > t ? d : t;
+  items().filter(i => isKE(i) && i.status === 'learn' && i.learnOn && i.learnOn >= from && (on || i.learnOn > d) && !tries(i.id).length).forEach(i => {
+    const n = on ? nextStudy(addDays(i.learnOn, 1)) : prevStudy(i.learnOn);
+    if (n !== i.learnOn && n >= from) put('items', {...i, learnOn: n});
+  });
+}
+function renderOff() {
+  const box = $('#offday'); if (!box) return;
+  const t = today(), m0 = monOf(t), chip = d => `<button class="chip" style="font-size:16px;min-width:96px${d < t ? ';opacity:.55' : ''}" data-act="offset" data-d="${d}" aria-pressed="${isOff(d)}">${esc(jd(d))}</button>`;
+  let weeks = '';
+  for (let w = 0; w < 4; w++) { const mon = addDays(m0, w * 7); weeks += `<p style="margin:10px 0 0"><b>${w === 0 ? '今週' : w === 1 ? '来週' : jd(mon) + 'からの週'}</b></p><div class="chips" style="margin-top:4px">${[0, 1, 2, 3, 4].map(i => chip(addDays(mon, i))).join('')}</div>`; }
+  const later = [...offS()].filter(d => d > addDays(m0, 27)).sort();
+  box.innerHTML = `<div class="card"><p class="hint" style="margin-top:0">日にちを押すと「お休み」になります（赤くなります）。もう一度押すと、もどります。押すとすぐ保存されます。</p>${weeks}
+<label for="offdate">もっと先の日</label><div class="row"><input type="date" id="offdate" style="flex:1 1 170px;max-width:220px"><button class="btn" id="offadd">この日をお休みにする</button></div>
+${later.length ? `<p style="margin-bottom:0"><b>先のお休みの日</b></p><div class="list">${later.map(d => `<div class="it"><span class="m" style="flex:none">${esc(jd(d))}</span><button class="btn" style="min-height:40px;padding:4px 12px;margin-left:auto" data-act="offset" data-d="${d}" aria-pressed="true">取り消す</button></div>`).join('')}</div>` : ''}
+<p class="hint">お休みの日は、ノルマ（プリント・算数）・覚える字・出し直しが出ません。その日から先の覚える字は、1日ずつうしろにずれます（1日に覚える数はふえません。金曜をお休みにすると、金曜の字はつぎの月曜にまわり、その週のテストに入ります）。取り消すと、もとにもどります。出し直しも、つぎの勉強の日に出ます。週末テストはいつもどおり土曜からです。</p></div>`;
+  $('#offadd').addEventListener('click', () => {
+    const d = $('#offdate').value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('日にちを選んでください'); return; }
+    if (isWE(d)) { toast('土曜・日曜は、もともとノルマがお休みです。平日を選んでください'); return; }
+    if (d < addDays(t, -60)) { toast('2か月より前の日は選べません'); return; }
+    if (isOff(d)) { toast(jd(d) + 'は、もうお休みになっています'); return; }
+    offSave(d, true); toast(jd(d) + 'をお休みにしました');
+  });
+}
 function renderOya() {
   renderLock();
   if (!unlocked) return;
@@ -1325,7 +1376,7 @@ function renderOya() {
   const aheadTxt = !isWE(t) && day(t).ahead && day(t).ahead > t ? `<p class="hint">${esc(jd(day(t).ahead))}の分まで先にやっています。</p>` : '';
   const hiN = answers().filter(a => a.d === t && a.type === 'm' && a.hint).length, enW = enWordsOn(t);
   const okN = ta.filter(a => resultOf(a) === 'ok').length, ngN = ta.filter(a => resultOf(a) === 'ng').length, wN = ta.filter(a => !resultOf(a)).length;
-  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueList().length}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${hiN ? `<p>ヒントを見た算数：${hiN} 問（下の「算数の記録」に印があります）</p>` : ''}${enW.length ? `<p>英単語の発音チェック：${enW.filter(i => pronOf(t, i.id)).length} / ${enW.length} 語<br><span class="hint en">${enW.map(i => `<span style="margin-right:12px;white-space:nowrap">${pronOf(t, i.id) ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(i.a)}${pvOf(t, i.id) ? '（' + esc(pvTxt(pvOf(t, i.id))) + '）' : ''}</span>`).join('')}</span></p>` : ''}${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
+  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : isOff(t) ? 'きょうは「勉強しない日」です。ノルマ・覚える字・出し直しは出ていません。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueList().length}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${hiN ? `<p>ヒントを見た算数：${hiN} 問（下の「算数の記録」に印があります）</p>` : ''}${enW.length ? `<p>英単語の発音チェック：${enW.filter(i => pronOf(t, i.id)).length} / ${enW.length} 語<br><span class="hint en">${enW.map(i => `<span style="margin-right:12px;white-space:nowrap">${pronOf(t, i.id) ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(i.a)}${pvOf(t, i.id) ? '（' + esc(pvTxt(pvOf(t, i.id))) + '）' : ''}</span>`).join('')}</span></p>` : ''}${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
 
   {
     const wm = monOf(t), sat = addDays(wm, 5), its = wtItems(wm), dn = wtDone(wm), byItem = {};
@@ -1346,14 +1397,15 @@ function renderOya() {
     const o = as.filter(a => resultOf(a) === 'ok').length, x = as.filter(a => resultOf(a) === 'ng').length, w = as.filter(a => !resultOf(a)).length;
     const pd = prDone(dd), early = p.some(q => typeof (dy.prints || {})[q] === 'string' && dy.prints[q] < dd) || mm.some(a => a.d < dd);
     const fut = dd > t;
-    const quota = we ? (wt.length ? `テスト ${wt.length}こ` : '－') : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
-    rows += `<tr${fut ? ' style="opacity:.6"' : ''}><td>${esc(jd(dd))}</td><td>${fut && !early && !pd && !mm.length ? '－' : quota}</td><td>${as.length ? `○${o} ×${x}${w ? ' 待' + w : ''}` : '－'}</td><td>${(() => { const ew = enWordsOn(dd); return ew.length ? ew.filter(i => pronOf(dd, i.id)).length + '/' + ew.length : '－'; })()}</td><td>${dy.stamp ? '<span style="color:var(--red)">花</span>' : ''}</td></tr>`;
+    const quota = we ? (wt.length ? `テスト ${wt.length}こ` : '－') : isOff(dd) ? '<span class="tag g" style="font-size:13px;padding:0 8px">お休み</span>' : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
+    rows += `<tr${fut ? ' style="opacity:.6"' : ''}><td>${esc(jd(dd))}</td><td>${fut && !early && !pd && !mm.length && !isOff(dd) ? '－' : quota}</td><td>${as.length ? `○${o} ×${x}${w ? ' 待' + w : ''}` : '－'}</td><td>${(() => { const ew = enWordsOn(dd); return ew.length ? ew.filter(i => pronOf(dd, i.id)).length + '/' + ew.length : '－'; })()}</td><td>${dy.stamp ? '<span style="color:var(--red)">花</span>' : ''}</td></tr>`;
   }
   renderPvTab();
-  const late = items().filter(i => i.status === 'active' && i.due && i.due < t);
+  const late = items().filter(i => i.status === 'active' && i.due && i.due < t && nextStudy(i.due) < t);
   $('#week').innerHTML = `<table><thead><tr><th>日</th><th>ノルマ（プリント・算数）</th><th>出し直し</th><th>発音</th><th>確認</th></tr></thead><tbody>${rows}</tbody></table>` + (late.length ? `<p class="note">予定の日を過ぎた出し直しが ${late.length} こあります：${late.map(i => esc(i.a)).join('、')}</p>` : '');
 
   renderWunit();
+  renderOff();
   const ml = answers().filter(a => a.type === 'm' && a.p && a.d >= addDays(t, -6)).sort((x, y) => x.t < y.t ? 1 : -1).slice(0, 40);
   $('#mathlog').innerHTML = ml.length ? `<div class="list">${ml.map(a => { const r = resultOf(a); return `<div class="it"><span class="m" style="flex:none">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'daily' || a.mode === 'extra' ? 'g' : ''}">${a.mode === 'daily' ? (a.qd && a.qd !== a.d ? jd(a.qd) + 'の分' : 'ノルマ') : a.mode === 'extra' ? 'おまけ' : '出し直し'}</span>${hintTagH(a)}<span class="mq">${probH(a.p)}</span><span>${a.res ? 'こたえ ' + resH(a.p, a.res) : '手書き'}</span><b style="color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : r === 'ng' ? '×' : '採点待ち'}</b>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}${a.strokes && a.res ? `<details><summary>メモを見る</summary><span class="big-mini" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || 'm')}</span></details>` : ''}</div>`; }).join('')}</div>` : '<p class="hint">まだありません。</p>';
   if (!mathDirty) { const ms = mathMain(); $('#setmath').innerHTML = MKEYS.map(k => `<button class="chip" style="font-size:17px" data-act="mset" data-k="${k}" aria-pressed="${ms.kinds.includes(k)}">${esc(MK[k][0])}</button>`).join(''); $('#setmathn').value = String(ms.n); }
@@ -1364,7 +1416,7 @@ function renderOya() {
   $('#weak').innerHTML = weak.length ? `<div class="list">${weak.map(([id, n]) => `<div class="it"><span class="w ${S.items[id].type === 'e' ? 'en' : ''}">${esc(S.items[id].a)}</span><span class="m">× ${n} 回</span></div>`).join('')}</div>` : '<p class="hint">まだありません。</p>';
 
   const act = items().filter(i => i.status === 'active' || i.status === 'wait' || i.status === 'learn').sort((a, b) => (a.due || a.learnOn || '9') < (b.due || b.learnOn || '9') ? -1 : 1);
-  $('#active').innerHTML = act.length ? act.map(i => `<div class="it"><span class="w ${i.type === 'e' ? 'en' : ''}">${esc(i.a)}</span><span class="m">${esc(i.r)}</span><span class="dots">${[0, 1, 2].map(k => `<i class="${k < (i.stage || 0) ? 'on' : ''}"></i>`).join('')}</span><span class="m" style="flex:none">${i.status === 'learn' ? '覚える日 ' + esc(jd(i.learnOn)) + (tries(i.id).length ? '（' + tries(i.id).length + '回書いた）' : '') : i.status === 'wait' ? '採点待ち' : 'つぎ ' + esc(jd(i.due))}</span><button class="btn red" style="min-height:40px;padding:4px 12px" data-act="del" data-id="${esc(i.id)}">${armed === i.id ? 'もう一度押すと消す' : '消す'}</button></div>`).join('') : '<p class="hint">覚える字も、出し直し中のことばもありません。下の「テストの字から選ぶ」で入れられます。</p>';
+  $('#active').innerHTML = act.length ? act.map(i => `<div class="it"><span class="w ${i.type === 'e' ? 'en' : ''}">${esc(i.a)}</span><span class="m">${esc(i.r)}</span><span class="dots">${[0, 1, 2].map(k => `<i class="${k < (i.stage || 0) ? 'on' : ''}"></i>`).join('')}</span><span class="m" style="flex:none">${i.status === 'learn' ? '覚える日 ' + esc(jd(lday(i))) + (tries(i.id).length ? '（' + tries(i.id).length + '回書いた）' : '') : i.status === 'wait' ? '採点待ち' : 'つぎ ' + esc(jd(dueShow(i.due)))}</span><button class="btn red" style="min-height:40px;padding:4px 12px" data-act="del" data-id="${esc(i.id)}">${armed === i.id ? 'もう一度押すと消す' : '消す'}</button></div>`).join('') : '<p class="hint">覚える字も、出し直し中のことばもありません。下の「テストの字から選ぶ」で入れられます。</p>';
 
   const cands = items().filter(i => i.status === 'cand');
   const groups = {};
@@ -3699,7 +3751,7 @@ function renderMath(force) {
   mathKey = key;
   if (!s) {
     const dd = [...(lastQ ? dailyDone(lastQ) : []), ...exd], ok = dd.filter(a => resultOf(a) === 'ok').length, w = dd.filter(a => !resultOf(a)).length;
-    const msg = lastQ ? (lastQ !== t ? jd(lastQ) + 'の分の算数まで おわり' : 'きょうの算数は おわり') : '週末は算数のノルマはお休み';
+    const msg = lastQ ? (lastQ !== t ? jd(lastQ) + 'の分の算数まで おわり' : 'きょうの算数は おわり') : isOff(t) ? 'きょうは お休みの日。算数のノルマはありません' : '週末は算数のノルマはお休み';
     box.innerHTML = `<div class="card done">${esc(msg)}<br><span class="hint">${dd.length ? `○ ${ok} / ${dd.length} 問${w ? '（おうちの人の採点待ち ' + w + '）' : ''}` : ''}</span><div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-act="mmore">${lastQ ? 'もう' : 'やりたい人は '}${set.n}問やる</button></div></div>`;
     return;
   }
@@ -3785,7 +3837,7 @@ document.addEventListener('click', async e => {
   else if (act === 'lsub') {
     const R = RQ.l; if (!LQ.cur || !R.pad || !R.pad.full()) return;
     const it = S.items[LQ.cur.id], n = tries(it.id).length; if (n >= 2) return;
-    const a = newAnswer(it, {sv:3, strokes: R.pad.boxes.map(bx => bx.map(s => s.slice())), mode:'learn', try: n + 1, qd: it.learnOn});
+    const a = newAnswer(it, {sv:3, strokes: R.pad.boxes.map(bx => bx.map(s => s.slice())), mode:'learn', try: n + 1, qd: lday(it)});
     LQ.cur = {id: it.id, step: 'a', ans: a.id}; render(); toTop('#learn');
   } else if (act === 'lnext') { LQ.cur = null; render(); toTop('#learn'); }
   else if (act === 'lprac' || act === 'ppick') { PQ.id = b.dataset.id; PQ.step = 'w'; PQ.n = 1; if (act === 'lprac') LQ.cur = null; render(); toTop('#prac'); }
@@ -3800,6 +3852,7 @@ document.addEventListener('click', async e => {
     const d = {...day(today())}; d.ahead = nx; put('days', d); MS.math = null; render(); toTop('#quota');
   } else if (act === 'mmore') { const d = {...day(today())}; d.extra = (d.extra || 0) + mathSet().n; put('days', d); MS.math = null; render(); }
   else if (act === 'mset') { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); mathDirty = true; }
+  else if (act === 'offset') { const d = b.dataset.d; if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isWE(d)) return; const on = !isOff(d); offSave(d, on); toast(jd(d) + (on ? 'をお休みにしました' : 'のお休みを取り消しました')); }
   else if (act === 'wuset') { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); wuDirty = true; }
   else if (act === 'clear') { const R = RQ[b.dataset.q]; if (R && R.pad) R.pad.clear(); }
   else if (act === 'ksub') {
@@ -3968,7 +4021,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-20" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版20（おうちの人の画面で、週ごとに算数の単元を選べるように）</p>
+<p class="hint" id="ver" data-ver="20261220-21" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版21（おうちの人の画面で、勉強しない日を選べるように）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
