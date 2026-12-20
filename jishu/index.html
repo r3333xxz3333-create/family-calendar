@@ -1424,11 +1424,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], ddiv:['小数のわり算','わり切れる問題'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','ddiv','tak','wari','en','tani','graf','heikin','men','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','tak','wari','en','tani','graf','heikin','men','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin', 'men'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -1756,6 +1756,146 @@ function menHint(p) {
     ['底辺と、それに垂直（∟ のしるし）な高さの組をさがそう。三角形は ÷ 2 をわすれずに。', '平行四辺形は 底辺 × 高さ。ななめの辺は高さではないよ。', '底辺をのばした点線と、頂点からの点線が高さ。底辺には点線の部分を入れないよ。', '高さは図形の外にあってもいい。点線が高さだよ。',
      '平行な2つの辺が上底と下底。（上底 ＋ 下底）× 高さ ÷ 2。', '点線の2本が対角線。対角線 × 対角線 ÷ 2。', 'まん中の対角線で、上と下の2つの三角形に分けよう。どちらも底辺は対角線。', '底辺 × 高さ ÷ 2 ＝ 面積 だから、高さ ＝ 面積 × 2 ÷ 底辺。', '底辺 × 高さ ＝ 面積 だから、底辺 ＝ 面積 ÷ 高さ。', '高さが何倍になったか見よう。面積も同じだけ何倍になるよ。'][t]];
 }
+/* ---------- 小数のかけ算（いろいろ）：解説プリント13 ---------- */
+// 小数は [整数, 小数点から右のけた数]。答えは 10000倍の整数（A.p = 4）
+const DKP = 4;
+const dkS = n => decS(n[0], n[1]);
+const dkMul = (...ns) => [ns.reduce((x, n) => x * n[0], 1), ns.reduce((x, n) => x + n[1], 0)];
+const dkV = n => n[1] <= DKP ? n[0] * Math.pow(10, DKP - n[1]) : n[0] / Math.pow(10, n[1] - DKP);
+const dkAdd = (a, b, sg = 1) => { const k = Math.max(a[1], b[1]); return [a[0] * Math.pow(10, k - a[1]) + sg * b[0] * Math.pow(10, k - b[1]), k]; };
+const dkDec = (lo, hi, k) => [nz(lo, hi), k];
+const dkRaw = (a, b) => { const k = a[1] + b[1]; let s = String(a[0] * b[0]); const pad = s.length < k + 1; if (pad) s = '0'.repeat(k + 1 - s.length) + s; return {k, pad, s: k ? s.slice(0, s.length - k) + '.' + s.slice(s.length - k) : s}; };
+const DK_CH = ['', 'かけられる数より大きい', 'かけられる数と等しい', 'かけられる数より小さい'];
+const DK_B7 = [[15, 1], [2, 1], [75, 2], [1, 0], [101, 2], [99, 2], [23, 1], [6, 1], [12, 1], [8, 2], [105, 2], [95, 2]];
+function genDkake() {
+  const k = 'dkake', t = ri(0, 12), I = () => [pick([ri(2, 9) * 10, ri(11, 99), ri(2, 9) * 100]), 0];
+  if (t === 0) return {k, t, a: I(), b: dkDec(11, 49, 1)};
+  if (t === 1) return {k, t, a: I(), b: [ri(1, 9), 1]};
+  if (t === 2) return {k, t, a: dkDec(11, 99, 1), b: dkDec(11, 99, 1)};
+  if (t === 3) return Math.random() < 0.5 ? {k, t, a: dkDec(11, 99, 2), b: dkDec(11, 99, 1)} : {k, t, a: dkDec(11, 99, 1), b: dkDec(101, 999, 2)};
+  if (t === 4) { let a, b; do { a = dkDec(11, 99, pick([1, 2])); b = dkDec(11, 99, 1); } while ((a[0] * b[0]) % 10); return {k, t, a, b}; }
+  if (t === 5) { let a, b; do { a = [Math.random() < 0.4 ? ri(1, 9) : nz(11, 40), 2]; b = dkDec(11, 49, 2); } while (a[0] * b[0] >= 1000); return {k, t, a, b}; }
+  if (t === 6) return Math.random() < 0.7 ? {k, t, a: [ri(11, 99), 0], b: dkDec(101, 999, 2)} : {k, t, a: [ri(2, 9), 1], b: dkDec(101, 999, 2)};
+  if (t === 7) return {k, t, a: [pick([30, 40, 50, 60, 80, 120, 200]), 0], b: pick(DK_B7)};
+  if (t === 8) return Math.random() < 0.5 ? {k, t, s: 0, a: [ri(12, 60) * 10, 0], b: Math.random() < 0.7 ? dkDec(11, 49, 1) : [ri(1, 9), 1]} : {k, t, s: 1, a: dkDec(11, 59, 1), b: Math.random() < 0.5 ? dkDec(11, 99, 2) : dkDec(11, 39, 1)};
+  if (t === 9) { const s = ri(0, 2); return s === 2 ? {k, t, s, a: dkDec(11, 99, 1)} : {k, t, s, a: dkDec(11, 99, 1), b: dkDec(11, 99, 1)}; }
+  if (t === 10) {
+    const s = ri(0, 2); if (s < 2) return {k, t, s, a: dkDec(11, 49, 1), b: dkDec(11, 49, 1), c: dkDec(11, 29, 1)};
+    const u = ri(0, 3); return {k, t, s, u, a: u === 0 ? [nz(11, 99) * 1000, 0] : u === 1 ? dkDec(11, 99, 1) : u === 2 ? [nz(11, 99) * 100000, 0] : [ri(1, 9), 1]};
+  }
+  if (t === 11) {
+    const u = ri(0, 5);
+    if (u === 0) return {k, t, u, N: pick([10, 20, 30, 50, 100]), d: [pick([1, 2, 5]), 1], M: [ri(12, 99), 0]};
+    if (u === 1) return {k, t, u, N: pick([101, 102, 99, 98]), x: dkDec(11, 99, 1)};
+    if (u === 2) { const a = dkDec(11, 89, 1); return {k, t, u, a, b: [100 - a[0], 1], m: dkDec(11, 99, 1)}; }
+    if (u === 3) { const b = dkDec(11, 99, 2); return {k, t, u, a: [b[0] + ri(1, 3) * 100, 2], b, m: dkDec(11, 99, 1)}; }
+    if (u === 4) return {k, t, u, c: pick([[[25, 1], [4, 0]], [[4, 0], [25, 1]], [[25, 2], [4, 0]], [[125, 2], [8, 0]], [[5, 1], [2, 0]]]), x: dkDec(11, 99, 1)};
+    const a = dkDec(11, 99, 1), T = Math.ceil(a[0] / 10) + ri(1, 9); return {k, t, u, a, b: [T * 10 - a[0], 1], c: [ri(1, 9), 1]};
+  }
+  const u = ri(0, 4);
+  if (u === 0) { const a = dkDec(11, 89, 1); return {k, t, u, a, b: [nz(11, 89), 1], m: Math.random() < 0.5 ? [ri(3, 9), 0] : dkDec(11, 49, 1)}; }
+  if (u === 1) return {k, t, u, a: dkDec(11, 89, 1), b: dkDec(11, 89, 1), m: [ri(3, 9), 0]};
+  if (u === 2) return {k, t, u, a: dkDec(11, 99, 1), b: dkDec(11, 99, 1)};
+  if (u === 3) { const bc = pick([[[25, 1], [4, 0]], [[5, 1], [2, 0]], [[25, 2], [4, 0]]]); return {k, t, u, a: dkDec(11, 99, 1), b: bc[0], c: bc[1]}; }
+  return {k, t, u, N: pick([10, 20, 30, 100]), d: [pick([1, 2, 5]), 1], M: [ri(12, 99), 0]};
+}
+const dkArea = p => p.s === 2 ? dkMul(p.a, p.a) : dkMul(p.a, p.b);
+const dkVol = p => dkMul(p.a, p.b, p.c);
+function dkVal(p) { // 答えの [整数, けた]
+  const t = p.t;
+  if (t <= 6 || t === 8) return dkMul(p.a, p.b);
+  if (t === 9) { const A = dkArea(p); return p.s === 1 ? [A[0] * 10000, A[1]] : A; }
+  if (t === 10) {
+    if (p.s === 0) return dkVol(p); if (p.s === 1) { const V = dkVol(p); return [V[0] * 1000000, V[1]]; }
+    return p.u === 0 ? [p.a[0], 4] : p.u === 1 ? [p.a[0] * 10000, 1] : p.u === 2 ? [p.a[0], 6] : [p.a[0] * 1000000, 1];
+  }
+  if (t === 11) {
+    const u = p.u;
+    if (u === 0) return dkMul(dkAdd([p.N, 0], p.d, -1), p.M);
+    if (u === 1) return dkMul([p.N, 0], p.x);
+    if (u === 2) return dkAdd(dkMul(p.a, p.m), dkMul(p.b, p.m));
+    if (u === 3) return dkAdd(dkMul(p.a, p.m), dkMul(p.b, p.m), -1);
+    if (u === 4) return dkMul(p.c[0], p.x, p.c[1]);
+    return dkAdd(dkAdd(p.a, p.b), p.c);
+  }
+  return [p.u === 0 ? p.b : p.u === 1 ? p.m : p.u === 2 ? p.a : p.u === 3 ? p.c : p.d][0];
+}
+function dkAns(p) {
+  if (p.t === 7) { const b = p.b[0] / Math.pow(10, p.b[1]), c = b > 1 ? 1 : b === 1 ? 2 : 3; return {f: 'dec', v: c * 10000, p: DKP, lab: DK_CH[c]}; }
+  const V = dkVal(p), unit = p.t === 8 ? (p.s === 0 ? '円' : 'kg') : p.t === 9 ? (p.s === 1 || p.s === 2 ? 'cm²' : 'm²') : p.t === 10 ? (p.s === 0 ? 'm³' : p.s === 1 ? 'cm³' : ['m²', 'cm²', 'm³', 'cm³'][p.u]) : '';
+  return {f: 'dec', v: dkV(V), p: DKP, len: 10, unit};
+}
+const dkExpr11 = p => { const u = p.u;
+  if (u === 0) return `(${p.N} − ${dkS(p.d)}) × ${dkS(p.M)}`;
+  if (u === 1) return `${p.N} × ${dkS(p.x)}`;
+  if (u === 2) return `${dkS(p.a)} × ${dkS(p.m)} ＋ ${dkS(p.b)} × ${dkS(p.m)}`;
+  if (u === 3) return `${dkS(p.a)} × ${dkS(p.m)} − ${dkS(p.b)} × ${dkS(p.m)}`;
+  if (u === 4) return `${dkS(p.c[0])} × ${dkS(p.x)} × ${dkS(p.c[1])}`;
+  return `${dkS(p.a)} ＋ ${dkS(p.b)} ＋ ${dkS(p.c)}`; };
+function dkQ(p) {
+  const t = p.t, A = dkS(p.a || [0, 0]), B = p.b ? dkS(p.b) : '';
+  if (t <= 6) return `${A} × ${B} ＝`;
+  if (t === 7) return `${A} × ${B} の積は、どうなりますか。番号で答えよう（計算しなくてもわかるよ）。<br>1 ${A} より大きい　2 ${A} と等しい　3 ${A} より小さい`;
+  if (t === 8) return p.s === 0 ? `1m のねだんが ${A}円のロープがあります。このロープ ${B}m の代金は何円ですか。` : `1m の重さが ${A}kg のぼうがあります。このぼう ${B}m の重さは何kg ですか。`;
+  if (t === 9) return p.s === 2 ? `1辺が ${A}cm の正方形の面積は何cm² ですか。` : `たて ${A}m、横 ${B}m の長方形の面積は何${p.s ? 'cm²' : 'm²'} ですか。`;
+  if (t === 10) {
+    if (p.s < 2) return `たて ${A}m、横 ${B}m、高さ ${dkS(p.c)}m の直方体の体積は何${p.s ? 'cm³' : 'm³'} ですか。`;
+    return [`${A}cm² は何m² ですか。`, `${A}m² は何cm² ですか。`, `${A}cm³ は何m³ ですか。`, `${A}m³ は何cm³ ですか。`][p.u];
+  }
+  if (t === 11) return `計算のきまりを使って、くふうして計算しよう。<br>${dkExpr11(p)} ＝`;
+  const u = p.u, M = p.m ? dkS(p.m) : '', box = '□';
+  const e = u === 0 ? `${A} × ${M} ＋ ${B} × ${M} ＝ (${A} ＋ ${box}) × ${M}` : u === 1 ? `(${A} ＋ ${B}) × ${M} ＝ ${A} × ${M} ＋ ${B} × ${box}` : u === 2 ? `${A} × ${B} ＝ ${B} × ${box}` : u === 3 ? `(${A} × ${B}) × ${dkS(p.c)} ＝ ${A} × (${B} × ${box})` : `(${p.N} − ${dkS(p.d)}) × ${dkS(p.M)} ＝ ${p.N} × ${dkS(p.M)} − ${box} × ${dkS(p.M)}`;
+  return `□にあてはまる数を答えよう。<br>${e}`;
+}
+function dkCalcExpl(a, b) {
+  const r = dkRaw(a, b), V = dkMul(a, b), fin = dkS(V);
+  let s = `${a[0]} × ${b[0]} ＝ ${a[0] * b[0]}。けた数は ${a[1]} ＋ ${b[1]} ＝ ${r.k} なので、`;
+  s += r.pad ? `左に 0 をつけたして ${r.s}` : r.k ? `右から ${r.k}けたのところに小数点をうって ${r.s}` : r.s;
+  if (r.s !== fin) s += `。小数点より右の、さいごの 0 を消して ${fin}`;
+  return s + '。';
+}
+function dkExpl(p) {
+  const t = p.t, A = dkS(p.a || [0, 0]), B = p.b ? dkS(p.b) : '', ans = decS(dkAns(p).v, DKP);
+  if (t <= 6) return (t <= 1 ? `かける数を 10倍して ${p.a[0]} × ${p.b[0]} ＝ ${p.a[0] * p.b[0]}、それを 10 でわって ${ans}。筆算なら：` : '') + dkCalcExpl(p.a, p.b);
+  if (t === 7) { const c = dkAns(p).v / 10000; return `かける数の ${B} は 1 ${c === 1 ? 'より大きい' : c === 2 ? 'と等しい' : 'より小さい'}ので、積は ${A} ${c === 1 ? 'より大きくなる' : c === 2 ? 'と等しい' : 'より小さくなる'}。（${A} × ${B} ＝ ${dkS(dkMul(p.a, p.b))}）`; }
+  if (t === 8) return `${p.s === 0 ? '1m のねだん × 長さ ＝ 代金' : '1m の重さ × 長さ ＝ 全体の重さ'}。式は ${A} × ${B}。` + dkCalcExpl(p.a, p.b);
+  if (t === 9) { if (p.s === 2) return `正方形の面積 ＝ 1辺 × 1辺。${A} × ${A} ＝ ${ans}（cm²）です。`; const m = dkS(dkArea(p)); return `長方形の面積 ＝ たて × 横。${A} × ${B} ＝ ${m}（m²）。` + (p.s ? `1m² ＝ 10000cm² なので、${m} × 10000 ＝ ${ans}（cm²）。cm にしてから ${dkS(dkMul(p.a, [100, 0]))} × ${dkS(dkMul(p.b, [100, 0]))} としてもよい。` : ''); }
+  if (t === 10) {
+    if (p.s < 2) { const m = dkS(dkVol(p)); return `直方体の体積 ＝ たて × 横 × 高さ。${A} × ${B} × ${dkS(p.c)} ＝ ${m}（m³）。` + (p.s ? `1m³ ＝ 1000000cm³ なので、${m} × 1000000 ＝ ${ans}（cm³）。` : ''); }
+    return [`1m² ＝ 10000cm² なので、${A} ÷ 10000 ＝ ${ans}（m²）。`, `1m² ＝ 10000cm² なので、${A} × 10000 ＝ ${ans}（cm²）。`, `1m³ ＝ 1000000cm³ なので、${A} ÷ 1000000 ＝ ${ans}（m³）。`, `1m³ ＝ 1000000cm³ なので、${A} × 1000000 ＝ ${ans}（cm³）。`][p.u];
+  }
+  if (t === 11) {
+    const u = p.u;
+    if (u === 0) { const M = dkS(p.M); return `${dkExpr11(p)} ＝ ${p.N} × ${M} − ${dkS(p.d)} × ${M}（(■−●)×▲＝■×▲−●×▲ を使った）＝ ${p.N * p.M[0]} − ${dkS(dkMul(p.d, p.M))} ＝ ${ans}`; }
+    if (u === 1) { const k = p.N - 100, X = dkS(p.x); return `${p.N} を 100 ${k > 0 ? '＋' : '−'} ${Math.abs(k)} に分けて、(100 ${k > 0 ? '＋' : '−'} ${Math.abs(k)}) × ${X} ＝ 100 × ${X} ${k > 0 ? '＋' : '−'} ${Math.abs(k)} × ${X}（(■${k > 0 ? '＋' : '−'}●)×▲ のきまり）＝ ${dkS(dkMul([100, 0], p.x))} ${k > 0 ? '＋' : '−'} ${dkS(dkMul([Math.abs(k), 0], p.x))} ＝ ${ans}`; }
+    if (u === 2) return `${dkExpr11(p)} ＝ (${dkS(p.a)} ＋ ${dkS(p.b)}) × ${dkS(p.m)}（■×▲＋●×▲ を (■＋●)×▲ にまとめた）＝ 10 × ${dkS(p.m)} ＝ ${ans}`;
+    if (u === 3) { const d = dkS(dkAdd(p.a, p.b, -1)); return `${dkExpr11(p)} ＝ (${dkS(p.a)} − ${dkS(p.b)}) × ${dkS(p.m)}（■×▲−●×▲ を (■−●)×▲ にまとめた）＝ ${d} × ${dkS(p.m)} ＝ ${ans}`; }
+    if (u === 4) { const cc = dkS(dkMul(p.c[0], p.c[1])); return `${dkExpr11(p)} ＝ ${dkS(p.x)} × (${dkS(p.c[0])} × ${dkS(p.c[1])})（入れかえて、まとめ方をかえた）＝ ${dkS(p.x)} × ${cc} ＝ ${ans}`; }
+    return `${dkExpr11(p)} ＝ (${dkS(p.a)} ＋ ${dkS(p.b)}) ＋ ${dkS(p.c)}（まとめ方をかえて、整数をつくった）＝ ${dkS(dkAdd(p.a, p.b))} ＋ ${dkS(p.c)} ＝ ${ans}`;
+  }
+  return ['■×▲＋●×▲＝(■＋●)×▲ のきまり。● にあたる数が □ に入ります。', '(■＋●)×▲＝■×▲＋●×▲ のきまり。▲ にあたる数が □ に入ります。', '入れかえのきまり ■×●＝●×■。', 'まとめ方をかえるきまり (■×●)×▲＝■×(●×▲)。', '(■−●)×▲＝■×▲−●×▲ のきまり。● にあたる数が □ に入ります。'][p.u] + `□ ＝ ${ans}`;
+}
+function dkHint(p) {
+  const t = p.t, W = [
+    [1, 'ポイント2と例題1'], [1, 'ポイント2と例題2'], [2, 'ポイント5と例題5'], [2, '例題6と例題7'], [3, 'ポイント6と例題8・9'], [3, 'ポイント7と例題10・11'], [2, '例題7'],
+    [1, 'ポイント3と例題3'], p.s === 1 ? [2, 'ポイント4と例題4'] : [1, '例題1'], [4, 'ポイント9・10と例題13'], [4, p.s === 2 ? '例題15' : 'ポイント10と例題14'],
+    [5, ['例題16', '例題17', '例題18', '例題18', '例題19', 'ポイント11'][p.u || 0]], [5, 'ポイント11と例題20']][t];
+  const H2 = [
+    'かける数を 10倍して整数にしてかけ、さいごに 10 でわろう。',
+    '1 より小さい数をかけると、積はかけられる数より小さくなるよ。かける数を 10倍して計算し、10 でわろう。',
+    '右にそろえて書き、整数とみて計算しよう。けた数をたした分だけ、右から数えて小数点をうとう。',
+    '100分の1の位も同じ。小数点から右のけた数を、かけられる数とかける数であわせて数えよう。',
+    'まず小数点をうってから、小数点より右の さいごに続く 0 を消そう。順番が大事。',
+    'けた数が足りないときは、左に 0 を書きたしてから小数点をうとう。一の位にも 0 を書くよ。',
+    '整数のかけ算として計算し、かける数の小数点から右のけた数だけ、右から数えて小数点をうとう。',
+    'かける数が 1 より大きいか、1 か、1 より小さいかを見よう。',
+    p.s === 1 ? '1m の重さ × 長さ ＝ 全体の重さ。1 より小さい長さなら、答えは 1m の重さより軽くなるよ。' : '1m のねだん × 長さ ＝ 代金。',
+    p.s === 2 ? '1辺 × 1辺。けた数は 1 ＋ 1 ＝ 2 だよ。' : p.s === 1 ? 'まず m² で計算して 10000倍しよう。1m² ＝ 10000cm² だよ。' : 'たて × 横。小数でも公式はそのまま使えるよ。',
+    p.s === 0 ? 'たて × 横 × 高さ。' : p.s === 1 ? 'まず m³ で計算して 1000000倍しよう。1m³ ＝ 1000000cm³ だよ。' : '1m² ＝ 10000cm²、1m³ ＝ 1000000cm³。cm から m のときはわり算、m から cm のときはかけ算。',
+    ['(■−●)×▲＝■×▲−●×▲ を使おう。', '100 と、のこりの数に分けて、(■＋●)×▲ を使おう。', '同じ数をかけているので、(■＋●)×▲ にまとめよう。たすと 10 になるよ。', '同じ数をかけているので、(■−●)×▲ にまとめよう。ひくと整数になるよ。', 'かけると 10 になる2つの数を先にかけよう（入れかえ・まとめ方をかえる）。', '先にたすと整数になる2つの数をさがそう。'][p.u || 0],
+    '左と右の式をくらべて、どのきまりの形か考えよう。'][t];
+  return [hLoc('dk', W[0], W[1]), H2];
+}
 function genMath(k) {
   if (k === 'yaku') { const [n, d] = properFr(9), m = ri(2, 6); return {k, n: n * m, d: d * m}; }
   if (k === 'tsu') { const [a, b] = frPair(48); return {k, a, b}; }
@@ -1797,6 +1937,7 @@ function genMath(k) {
   if (k === 'graf') return genGraf();
   if (k === 'men') return genMen();
   if (k === 'heikin') return genHeikin();
+  if (k === 'dkake') return genDkake();
   if (k === 'tani') {
     const t = ri(0, 7);
     if (t === 0) { const m = pick([2, 4, 5, 8, 10]); let h; do h = ri(m + 1, m * 3); while (h % m === 0); return {k, t, m, h}; }
@@ -1871,12 +2012,13 @@ function mathAns(p) {
   if (k === 'graf') return grafAns(p);
   if (k === 'men') return menAns(p);
   if (k === 'heikin') return heikinAns(p);
+  if (k === 'dkake') return dkAns(p);
   if (k === 'dmul') return {f:'dec', v: p.x * p.y * 10};
   if (k === 'ddiv') return {f:'dec', v: p.q * 100};
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k);
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'en', 'tani', 'graf', 'heikin', 'men'].includes(p.k) || (p.k === 'dkake' && p.t >= 7);
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -1938,6 +2080,7 @@ function probH(p) {
   if (k === 'graf') return grafQ(p);
   if (k === 'men') return menQ(p);
   if (k === 'heikin') return heikinQ(p);
+  if (k === 'dkake') return dkQ(p);
   if (k === 'custom') return esc(p.q);
   if (p.t === 6) return `円の中心のまわりを ${p.g}° ずつ区切ると、正多角形はかけますか。かけるなら名前を、かけないならそのわけを書きましょう。`;
   if (p.t === 7) return '正六角形は、円のまわりをコンパスで半径の長さずつ区切るとかけます。それはなぜですか。わけを書きましょう。';
@@ -1957,7 +2100,7 @@ function ansH(p) {
   if (A.f === 'fr') return frH(A.n, A.d);
   if (A.f === 'tsu') return `${frH(A.a1, A.L)} と ${frH(A.b1, A.L)}`;
   if (A.f === 'mix') return mixH(A.n, A.d) + A.unit;
-  if (A.f === 'dec') return (A.pre || '') + decS(A.v, 3) + (A.unit || '') + (p.k === 'tak' && p.t === 3 ? `（${polyN(p.n)}）` : '') + (p.k === 'graf' && p.t === 6 ? `<span style="font-size:.45em">（${GJW[A.v / 1000]}）</span>` : '') + (p.k === 'tani' && p.t === 4 ? `（${taniCheap(p).w} が安い）` : '') + (p.k === 'tani' && p.t === 5 && taniPop(p) % p.area ? '（約）' : '');
+  if (A.f === 'dec') return (A.pre || '') + decS(A.v, A.p || 3) + (A.unit || '') + (A.lab ? `<span style="font-size:.45em">（${A.lab}）</span>` : '') + (p.k === 'tak' && p.t === 3 ? `（${polyN(p.n)}）` : '') + (p.k === 'graf' && p.t === 6 ? `<span style="font-size:.45em">（${GJW[A.v / 1000]}）</span>` : '') + (p.k === 'tani' && p.t === 4 ? `（${taniCheap(p).w} が安い）` : '') + (p.k === 'tani' && p.t === 5 && taniPop(p) % p.area ? '（約）' : '');
   if (A.f === 'buai') return buaiS(A.w, A.b, A.c);
   if (p.k === 'custom') return esc(p.ex);
   if (p.t === 6) return 360 % p.g ? `かけない。360 ÷ ${p.g} がわり切れないので、等しく区切れないから。` : `かける。360 ÷ ${p.g} ＝ ${360 / p.g} なので、${polyN(360 / p.g)}になる。`;
@@ -2011,11 +2154,12 @@ function explH(p) {
   if (k === 'graf') return grafExpl(p);
   if (k === 'men') return menExpl(p);
   if (k === 'heikin') return heikinExpl(p);
+  if (k === 'dkake') return dkExpl(p);
   if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', men:'面積', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', men:'面積', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -2050,6 +2194,7 @@ function hintOf(p) {
   if (k === 'graf') return grafHint(p);
   if (k === 'men') return menHint(p);
   if (k === 'heikin') return heikinHint(p);
+  if (k === 'dkake') return dkHint(p);
   if (k === 'setsu') {
     const S7 = [['tsu', 1, '例題4', '通分して分母をそろえてから、分子をくらべよう。'], ['dec', 1, 'ポイント2と例題4', 'かける数が 1 より大きいか、小さいかを見よう。'], ['dec', 2, 'ポイント4と例題7', 'わる数が 1 より大きいか、小さいかを見よう。'],
       ['yaku', 1, 'ポイント4と例題4', '分母と分子を、1 より大きい同じ数でわれるか、2、3、5、7…でためそう。'], ['tsu', 1, 'ポイント2と例題3', p.a ? `${p.a[1]} と ${p.b[1]} の最小公倍数を考えよう。` : ''], ['bun', 1, 'ポイント3と例題5', '平均 ＝ 合計 ÷ 個数 だよ。'],
@@ -2098,7 +2243,7 @@ function judge(p, v) {
   }
   if (A.f === 'dec') {
     const s = v[0] || ''; if (!/^\d+(\.\d+)?$/.test(s)) return ['empty'];
-    if (Math.round(parseFloat(s) * 1000) !== A.v) return ['ng'];
+    if (Math.round(parseFloat(s) * Math.pow(10, A.p || 3)) !== A.v) return ['ng'];
     if (s.includes('.') && /0$/.test(s)) return ['retry', '小数点より右の、さいごの0は消そう'];
     return ['ok'];
   }
@@ -2217,7 +2362,7 @@ function mathKey_(c, k) {
   if (k === '⌫') s.vals[s.focus] = v.slice(0, -1);
   else if (k === 'つぎ') s.focus = (s.focus + 1) % n;
   else if (k === '.') { if (A.f === 'dec' && !v.includes('.')) s.vals[s.focus] = (v || '0') + '.'; }
-  else if (/^\d$/.test(k) && v.length < 6) s.vals[s.focus] = (v === '0' ? '' : v) + k;
+  else if (/^\d$/.test(k) && v.length < (A.len || 6)) s.vals[s.focus] = (v === '0' ? '' : v) + k;
   updFields(c);
 }
 
@@ -2466,7 +2611,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-10" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版10（算数に「面積」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-11" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版11（算数に「小数のかけ算（いろいろ）」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
