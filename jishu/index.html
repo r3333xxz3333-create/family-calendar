@@ -1680,6 +1680,62 @@ function setMathH(on) {
   if (rest.length) h += `<div class="mgrp"><b>文章題など</b><span class="chips">${rest.map(chip).join('')}</span></div>`;
   return h;
 }
+/* ---------- 覚える字の出題日を変える（2026-12-21 版31） ----------
+ 本人の希望「出題する日程をへんこうできるようにしてほしい」。国語・英語の「予定・記録」の予定で「出題日を変える」を押すと、
+ ・まだ書いていない（答えの記録がない）覚える字を押して選び、日にちを選んで「この日にうつす」＝ その字の learnOn を書きかえる（offShift と同じ書き方。id・答えの記録はそのまま）。
+ ・「まとめてずらす」＝ ある日から先の、まだ書いていない覚える字を、勉強日で N 日うしろ（前）へ。土日と勉強しない日はとばす。前へはきょうより前にしない。
+ ・土日・勉強しない日を選んだら、つぎの勉強日にする。きょうより前には動かせない。
+ ・1週間の字が WK_N をこえるときは確認を出す（こえてもよい。週末テストはその週に覚えた字なので、いっしょに動く）。
+ 字の一覧の「日を変える」からも、その字を選んだ状態で開ける。 */
+const MV = {ty: '', sel: new Set(), wks: 4, d: '', from: '', n: '1'};
+const mvOk = i => i && isKE(i) && i.status === 'learn' && i.learnOn && !answers().some(a => a.item === i.id);
+function mvOpen(ty, id) {
+  MV.ty = ty; MV.sel = new Set(id ? [id] : []); MV.wks = 4; MV.d = ''; MV.from = nextStudy(today()); MV.n = '1';
+  if (id && S.items[id]) { const m0 = isWE(today()) ? addDays(monOf(today()), 7) : monOf(today()), L = lday(S.items[id]); if (L) MV.wks = Math.min(26, Math.max(4, Math.floor((new Date(monOf(L)) - new Date(m0)) / 864e5 / 7) + 1)); }
+}
+function mvPanelH(ty) {
+  const unit = ty === 'k' ? '字' : '語', t = today(), ss = [...MV.sel].map(id => S.items[id]).filter(mvOk);
+  const sep = ty === 'e' ? ', ' : '・', ns = [1, 2, 3, 4, 5].map(n => `<option value="${n}"${String(n) === MV.n ? ' selected' : ''}>${n === 5 ? '5日（1週間）' : n + '日'}</option>`).join('');
+  return `<div class="card mvbox" style="margin-top:10px;border:2px solid var(--red)"><p style="margin-top:0"><b>出題日を変える</b></p>
+<p class="hint" style="margin-top:0">① 上の${unit}を押して選ぶ（いくつでも）　② うつす日を選んで「この日にうつす」。もう書いた${unit}（うすい${unit}）は動かせません。</p>
+<p style="margin:6px 0">選んだ${unit}：${ss.length ? `<b class="${ty === 'e' ? 'en' : ''}">${ss.map(i => esc(i.a) + '<small class="hint">（' + esc(jd(lday(i))) + '）</small>').join(sep)}</b>` : '<span class="hint">まだ選んでいません</span>'}</p>
+<label for="mvd-${ty}">うつす日</label><div class="row"><input type="date" id="mvd-${ty}" data-mv="d" min="${t}" value="${esc(MV.d)}" style="flex:1 1 170px;max-width:220px"><button class="btn main" type="button" data-act="mvgo" data-ty="${ty}"${ss.length ? '' : ' disabled'}>この日にうつす</button>${ss.length ? '<button class="btn" type="button" data-act="mvclr">選ぶのをやめる</button>' : ''}</div>
+<p style="margin:16px 0 0"><b>まとめてずらす</b></p>
+<label for="mvf-${ty}">この日から先の、まだ書いていない${unit}をぜんぶ</label><div class="row"><input type="date" id="mvf-${ty}" data-mv="from" min="${t}" value="${esc(MV.from)}" style="flex:1 1 170px;max-width:220px"><select data-mv="n" aria-label="ずらす日数" style="max-width:170px">${ns}</select></div>
+<div class="row"><button class="btn" type="button" data-act="mvshift" data-ty="${ty}" data-dir="1">うしろへずらす</button><button class="btn" type="button" data-act="mvshift" data-ty="${ty}" data-dir="-1">前へずらす</button></div>
+<p class="hint">日数は勉強する日で数えます（土日と「勉強しない日」はとばします）。土日やお休みの日を選んだときは、つぎの勉強日になります。きょうより前にはできません。週末テストには、その週に覚えた${unit}が入るので、テストもいっしょに動きます。</p>
+<div class="row"><button class="btn" type="button" data-act="mvon" data-ty="${ty}">おわる</button></div></div>`;
+}
+function mvApply(ty, moves, msg) { // moves: [[item, 新しい日]]
+  moves = moves.filter(([i, d]) => d && d !== i.learnOn);
+  if (!moves.length) { toast('日にちは変わりませんでした'); return; }
+  const to = new Map(moves.map(([i, d]) => [i.id, d])), cnt = {};
+  items().forEach(i => { if (i.type !== ty || i.status === 'cand' || !i.learnOn) return; const L = to.has(i.id) ? to.get(i.id) : lday(i); if (L >= WK_RULE && !isWE(L)) { const m = monOf(L); cnt[m] = (cnt[m] || 0) + 1; } });
+  const hit = [...new Set(moves.map(([, d]) => monOf(d)))].filter(m => cnt[m] > WK_N).sort();
+  if (hit.length && !confirm(`${hit.map(m => jd(m) + 'からの週は ' + cnt[m]).join('、')} ${ty === 'k' ? '字' : '語'}になります（ふだんは1週間に${WK_N}まで）。週末テストもその数になります。このまま変えますか？`)) return;
+  moves.forEach(([i, d]) => put('items', {...i, learnOn: d}));
+  LQ.key = ''; toast(msg); render();
+}
+function mvGo(ty) {
+  const t = today(), ss = [...MV.sel].map(id => S.items[id]).filter(mvOk);
+  if (!ss.length) { toast('先に、うつす字を押して選んでください'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(MV.d)) { toast('うつす日を選んでください'); return; }
+  if (MV.d < t) { toast('きょうより前の日にはうつせません'); return; }
+  const d = nextStudy(MV.d);
+  mvApply(ty, ss.map(i => [i, d]), `${ss.length} ${ty === 'k' ? '字' : '語'}を ${jd(d)} にうつしました${d !== MV.d ? '（' + jd(MV.d) + 'はお休みなので）' : ''}`);
+  MV.sel.clear();
+}
+function mvShift(ty, dir) {
+  const t = today(), n = Math.max(1, Math.min(5, Number(MV.n) || 1));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(MV.from)) { toast('どの日から先をずらすか、日にちを選んでください'); return; }
+  const from = MV.from < t ? t : MV.from;
+  const list = items().filter(i => i.type === ty && mvOk(i) && lday(i) >= from);
+  if (!list.length) { toast(jd(from) + 'から先に、まだ書いていない字はありません'); return; }
+  const step = d => { let x = d; for (let k = 0; k < n; k++) x = dir > 0 ? nextStudy(addDays(x, 1)) : prevStudy(x); return x; };
+  const moves = list.map(i => [i, step(lday(i))]);
+  if (dir < 0 && moves.some(([, d]) => d < t)) { toast(`前へ${n}日ずらすと、きょうより前になる字があります。日数をへらすか、はじめの日をうしろにしてください`); return; }
+  mvApply(ty, moves, `${jd(from)}から先の ${list.length} ${ty === 'k' ? '字' : '語'}を、${n}日${dir > 0 ? 'うしろ' : '前'}へずらしました`);
+}
 const otWeekName = (mon) => { const i = Math.round((new Date(mon) - new Date(monOf(today()))) / 864e5 / 7); return i === 0 ? '今週' : i === 1 ? '来週' : i === 2 ? '再来週' : jd(mon) + 'からの週'; };
 function renderPlans() {
   const t = today(), m0 = isWE(t) ? addDays(monOf(t), 7) : monOf(t); // 土日は、つぎの週から見せる
@@ -1695,16 +1751,18 @@ function renderPlans() {
   /* 国語・英語：覚える字の予定 */
   const nm = ty => ty === 'k' ? '漢字' : '英単語', uOf = ty => ty === 'k' ? '字' : '語';
   const learnH = ty => {
-    const unit = uOf(ty), weeks = [0, 1].map(i => addDays(m0, i * 7));
+    const unit = uOf(ty), mv = MV.ty === ty, ansd = mv ? new Set(answers().map(a => a.item)) : null;
+    const weeks = Array.from({length: mv ? MV.wks : 2}, (_, i) => addDays(m0, i * 7));
+    const wd = i => mv && i.status === 'learn' && !ansd.has(i.id) ? `<button class="chip${ty === 'e' ? ' en' : ''}" type="button" style="font-size:18px;min-height:40px;padding:4px 12px;margin:2px${ty === 'e' ? ';font-family:inherit' : ''}" data-act="mvsel" data-id="${esc(i.id)}" aria-pressed="${MV.sel.has(i.id)}">${esc(i.a)}</button>` : tries(i.id).length || (mv && ansd.has(i.id)) ? '<span style="opacity:.55">' + esc(i.a) + '</span>' : esc(i.a);
     const wk = mon => { const byD = {}; items().forEach(i => { const L = lday(i); if (i.type === ty && i.status !== 'cand' && L && L >= mon && L <= addDays(mon, 4)) (byD[L] = byD[L] || []).push(i); });
       const ds = [0, 1, 2, 3, 4].map(k => addDays(mon, k)), n = Object.values(byD).reduce((a, l) => a + l.length, 0);
       const known = addDays(mon, -2) <= t, c = mon >= WK_RULE && known ? wtItems(mon).filter(i => i.type === ty && wtCarry(mon).has(i.id)) : [];
       return `<div class="it" style="display:block"><b>${esc(otWeekName(mon))}</b>　覚える${nm(ty)} ${n} / ${WK_N} ${unit}${c.length ? `　＋繰り越し ${c.length} ${unit}` : !known && learnWeekN(ty, addDays(mon, -7)) ? `　＋前の週のテストで○にならなかった${unit}` : ''}
-<div style="margin-top:4px">${ds.map(d => `<div class="row" style="gap:8px;align-items:baseline;margin:2px 0"><span class="hint" style="margin:0;min-width:5.6em${d < t ? ';opacity:.6' : ''}">${esc(jd(d))}</span>${isOff(d) ? '<span class="tag g">お休み</span>' : (byD[d] || []).length ? `<span class="${ty === 'e' ? 'en' : ''}" style="font:600 19px ${ty === 'e' ? 'inherit' : "'Klee One',serif"}">${byD[d].sort((a, b) => a.id < b.id ? -1 : 1).map(i => (tries(i.id).length ? '<span style="opacity:.55">' + esc(i.a) + '</span>' : esc(i.a))).join(ty === 'e' ? ', ' : '・')}</span>` : '<span class="hint" style="margin:0">－</span>'}</div>`).join('')}</div>
+<div style="margin-top:4px">${ds.map(d => `<div class="row" style="gap:8px;align-items:baseline;margin:2px 0"><span class="hint" style="margin:0;min-width:5.6em${d < t ? ';opacity:.6' : ''}">${esc(jd(d))}</span>${isOff(d) ? '<span class="tag g">お休み</span>' : (byD[d] || []).length ? `<span class="${ty === 'e' ? 'en' : ''}" style="font:600 19px ${ty === 'e' ? 'inherit' : "'Klee One',serif"}">${byD[d].sort((a, b) => a.id < b.id ? -1 : 1).map(wd).join(mv ? ' ' : ty === 'e' ? ', ' : '・')}</span>` : '<span class="hint" style="margin:0">－</span>'}</div>`).join('')}</div>
 ${c.length ? `<p class="hint" style="margin:4px 0 0">繰り越し（前の週のテストで○になっていない${unit}${mon > monOf(t) ? '。テストがおわるまでは、いまの時点' : ''}）：<span class="${ty === 'e' ? 'en' : ''}">${c.map(i => esc(i.a)).join(ty === 'e' ? ', ' : '・')}</span></p>` : ''}</div>`; };
-    const end = addDays(weeks[1], 6), later = items().filter(i => i.type === ty && i.status === 'learn' && lday(i) && lday(i) > end), last = later.reduce((a, i) => lday(i) > a ? lday(i) : a, '');
+    const end = addDays(weeks[weeks.length - 1], 6), later = items().filter(i => i.type === ty && i.status === 'learn' && lday(i) && lday(i) > end), last = later.reduce((a, i) => lday(i) > a ? lday(i) : a, '');
     const actN = items().filter(i => i.status === 'active' && i.type === ty).length;
-    return `<div class="list">${weeks.map(wk).join('')}</div><p style="margin:8px 0 0">${later.length ? `その先も ${later.length} ${unit}が予定に入っています（${esc(jd(last))}まで）。` : '再来週から先の予定は、まだありません。'}${actN ? `　出し直し中：${actN} ${unit}` : ''}</p><p class="hint" style="margin-bottom:0">決まり：平日に1日2${unit}ずつ・1週間に${WK_N}${unit}まで。その週に覚えた${unit}と繰り越しが、土日の週末テストに出ます。うすい${unit}は、もう書いた${unit}です。${nm(ty)}を足すときは、下の「${nm(ty)}を追加する」から入れます。</p>`;
+    return `<div class="list">${weeks.map(wk).join('')}</div><p style="margin:8px 0 0">${later.length ? `その先も ${later.length} ${unit}が予定に入っています（${esc(jd(last))}まで）。` : mv ? 'この先の予定は、まだありません。' : '再来週から先の予定は、まだありません。'}${actN ? `　出し直し中：${actN} ${unit}` : ''}</p>${mv && later.length && MV.wks < 26 ? `<div class="row" style="margin-top:6px"><button class="btn" type="button" data-act="mvmore">もっと先の週も出す</button></div>` : ''}${mv ? mvPanelH(ty) : `<div class="row" style="margin-top:8px"><button class="btn" type="button" data-act="mvon" data-ty="${ty}">出題日を変える</button></div>`}<p class="hint" style="margin-bottom:0">決まり：平日に1日2${unit}ずつ・1週間に${WK_N}${unit}まで。その週に覚えた${unit}と繰り越しが、土日の週末テストに出ます。うすい${unit}は、もう書いた${unit}です。${nm(ty)}を足すときは、下の「${nm(ty)}を追加する」から入れます。</p>`;
   };
   { const box = $('#kplan');
     if (box) {
@@ -1780,7 +1838,7 @@ function renderWList(ty) {
   box.querySelector('.wlsum').textContent = `${multiUser() ? uName(meU()) + 'の' : ''}${nm}はぜんぶで ${all.length} こ。${list.length === all.length ? '' : list.length + ' こを出しています。'}記録はおうちのスプレッドシート（人ごと）に入っています。${!all.length && contentU().id !== 'u1' ? `Claude が入れた${nm}は${uName(USERS.find(u => u.id === 'u1'))}のノートにあります。上の名前ボタンで切りかえると見られます。` : ''}`;
   const on = delMode === ty;
   box.querySelector('.wldelbox').innerHTML = `<button class="btn${on ? ' red' : ''}" type="button" data-act="wldel" data-ty="${ty}">${on ? '消すのをやめる' : 'まちがえて入れたことばを消す'}</button>${on ? '<span class="hint">消すと元にもどせません。押すと確認が出ます。</span>' : ''}`;
-  box.querySelector('.wlrows').innerHTML = list.length ? list.map(i => { const [c, l] = wlStat(i); return `<div class="it"><span class="w ${ty === 'e' ? 'en' : ''}">${esc(i.a)}</span><span class="m">${esc(i.r)}${i.s ? `<br><small>${esc(i.s)}</small>` : ''}</span><span class="tag ${c}" style="font-size:12px">${esc(l)}</span>${on ? `<button class="btn red" type="button" style="min-height:40px;padding:4px 12px" data-act="wdel" data-id="${esc(i.id)}">消す</button>` : ''}</div>`; }).join('') : `<p class="hint">${q || st.f !== 'all' ? '見つかりません。' : 'まだありません。'}</p>`;
+  box.querySelector('.wlrows').innerHTML = list.length ? list.map(i => { const [c, l] = wlStat(i); return `<div class="it"><span class="w ${ty === 'e' ? 'en' : ''}">${esc(i.a)}</span><span class="m">${esc(i.r)}${i.s ? `<br><small>${esc(i.s)}</small>` : ''}</span><span class="tag ${c}" style="font-size:12px">${esc(l)}</span>${!on && mvOk(i) ? `<button class="btn" type="button" style="min-height:40px;padding:4px 12px" data-act="mvpick" data-id="${esc(i.id)}">日を変える</button>` : ''}${on ? `<button class="btn red" type="button" style="min-height:40px;padding:4px 12px" data-act="wdel" data-id="${esc(i.id)}">消す</button>` : ''}</div>`; }).join('') : `<p class="hint">${q || st.f !== 'all' ? '見つかりません。' : 'まだありません。'}</p>`;
 }
 function delAsk(id) {
   const it = S.items[id]; if (!it) return false;
@@ -1789,6 +1847,7 @@ function delAsk(id) {
   del('items', id); toast('消しました'); return true;
 }
 document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.wlq) { WL[t.dataset.wlq].q = t.value; renderWList(t.dataset.wlq); } });
+document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.mv && t.dataset.mv in MV) MV[t.dataset.mv] = t.value; });
 function renderOya() {
   renderLock();
   if (!unlocked) return;
@@ -4702,6 +4761,13 @@ document.addEventListener('click', async e => {
   } else if (act === 'del' || act === 'wdel') { if (delAsk(b.dataset.id)) render(); }
   else if (act === 'wldel') { const ty = b.dataset.ty; delMode = delMode === ty ? '' : ty; render(); }
   else if (act === 'osub') { setOSub(b.dataset.ot, b.dataset.os); render(); }
+  else if (act === 'mvon') { const ty = b.dataset.ty; if (MV.ty === ty) { MV.ty = ''; MV.sel.clear(); } else mvOpen(ty); render(); }
+  else if (act === 'mvsel') { const id = b.dataset.id; MV.sel.has(id) ? MV.sel.delete(id) : MV.sel.add(id); render(); }
+  else if (act === 'mvclr') { MV.sel.clear(); render(); }
+  else if (act === 'mvmore') { MV.wks = Math.min(26, MV.wks + 4); render(); }
+  else if (act === 'mvgo') mvGo(b.dataset.ty);
+  else if (act === 'mvshift') mvShift(b.dataset.ty, Number(b.dataset.dir));
+  else if (act === 'mvpick') { const i = S.items[b.dataset.id]; if (mvOk(i)) { setOSub(i.type, 'p'); mvOpen(i.type, i.id); render(); const x = document.querySelector(`#oya > [data-ot="${i.type}"] .mvbox`); if (x) x.scrollIntoView({block: 'center'}); } }
   else if (act === 'wlf') { const ty = b.dataset.ty; if (WL[ty]) { WL[ty].f = b.dataset.f; renderWList(ty); } } else if (act === 'sel') { const id = b.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
   else if (act === 'activate') {
     const t = today();
@@ -4832,7 +4898,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-31" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版31（英単語が一覧に入らないことがあったのを直した）</p>
+<p class="hint" id="ver" data-ver="20261221-32" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版32（覚える漢字・英単語の出題日を、おうちの人の画面で変えられるようにした）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
