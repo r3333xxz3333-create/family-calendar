@@ -1093,14 +1093,15 @@ function pvWords() {
   return [...ids].map(id => S.items[id]).filter(i => i && i.type === 'e').sort((x, y) => x.a.toLowerCase() < y.a.toLowerCase() ? -1 : 1);
 }
 function pvTableH(who) {
-  const ws = pvWords(); if (!ws.length) return '<p class="hint">まだ英単語がありません。</p>';
+  const en = who !== 'k'; // 子どもの画面では英語のつづりを出さない（書く練習のカンニングにならないように）
+  const ws = pvWords(); if (!en) ws.sort((x, y) => String(x.r).localeCompare(String(y.r), 'ja')); if (!ws.length) return '<p class="hint">まだ英単語がありません。</p>';
   const rows = ws.map(i => {
     const s = pvStat(i.id), open = PVH.has(i.id);
     const best = s.best != null ? `<b style="font-size:19px;color:${s.best >= 80 ? 'var(--red)' : 'var(--ink)'}">${s.best}点</b>` : s.n ? (s.ok ? '○<small class="hint">（点数なし）</small>' : '△') : '<span class="hint">まだ</span>';
-    const hist = open ? `<tr class="pvh"><td colspan="6">${(() => { const byD = {}; s.hist.forEach(h => { (byD[h.d] = byD[h.d] || []).push(h); }); const ds = Object.keys(byD).sort().reverse(); return ds.length ? ds.map(d => `<div style="margin:2px 0"><b>${esc(jd(d))}</b>　${byD[d].map(h => h.t === 'まえ' ? `${h.c > 1 ? 'いちばん ' : ''}${pvScH(h.s)}${h.c > 1 ? `（${h.c}回）` : ''}` : `${pvScH(h.s)}<small class="hint">（${esc(h.t)}）</small>`).join('、')}</div>`).join('') : '<span class="hint">まだ記録がありません。</span>'; })()}</td></tr>` : '';
-    return `<tr><td class="en" style="font-weight:600">${esc(i.a)}</td><td>${esc(i.r)}</td><td style="white-space:nowrap">${best}</td><td style="white-space:nowrap">${s.last != null ? pvScH(s.last) : '－'}</td><td style="white-space:nowrap">${s.n ? s.n + '回' : '－'}</td><td>${s.n ? `<button class="btn" style="min-height:40px;padding:2px 10px;font-size:14px" data-act="pvh" data-id="${esc(i.id)}" aria-expanded="${open}">${open ? 'とじる' : '記録'}</button>` : ''}</td></tr>${hist}`;
+    const hist = open ? `<tr class="pvh"><td colspan="${en ? 6 : 5}">${(() => { const byD = {}; s.hist.forEach(h => { (byD[h.d] = byD[h.d] || []).push(h); }); const ds = Object.keys(byD).sort().reverse(); return ds.length ? ds.map(d => `<div style="margin:2px 0"><b>${esc(jd(d))}</b>　${byD[d].map(h => h.t === 'まえ' ? `${h.c > 1 ? 'いちばん ' : ''}${pvScH(h.s)}${h.c > 1 ? `（${h.c}回）` : ''}` : `${pvScH(h.s)}<small class="hint">（${esc(h.t)}）</small>`).join('、')}</div>`).join('') : '<span class="hint">まだ記録がありません。</span>'; })()}</td></tr>` : '';
+    return `<tr>${en ? `<td class="en" style="font-weight:600">${esc(i.a)}</td>` : ''}<td>${esc(i.r)}</td><td style="white-space:nowrap">${best}</td><td style="white-space:nowrap">${s.last != null ? pvScH(s.last) : '－'}</td><td style="white-space:nowrap">${s.n ? s.n + '回' : '－'}</td><td>${s.n ? `<button class="btn" style="min-height:40px;padding:2px 10px;font-size:14px" data-act="pvh" data-id="${esc(i.id)}" aria-expanded="${open}">${open ? 'とじる' : '記録'}</button>` : ''}</td></tr>${hist}`;
   }).join('');
-  return `<div style="overflow-x:auto"><table class="pvt"><thead><tr><th>英語</th><th>日本語</th><th>いちばん</th><th>さいきん</th><th>回数</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><p class="hint" style="margin:6px 0 0">「いちばん」は、これまでに言った中でいちばんいい点です。○△は点数が出ないとき（聞き取りだけ）の結果です。「記録」を押すと、日ごとの点が見られます。</p>`;
+  return `<div style="overflow-x:auto"><table class="pvt"><thead><tr>${en ? '<th>英語</th>' : ''}<th>日本語</th><th>いちばん</th><th>さいきん</th><th>回数</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><p class="hint" style="margin:6px 0 0">「いちばん」は、これまでに言った中でいちばんいい点です。○△は点数が出ないとき（聞き取りだけ）の結果です。「記録」を押すと、日ごとの点が見られます。</p>`;
 }
 function renderPvTab() {
   const k = $('#pvtab');
@@ -2009,7 +2010,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-3" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版3（英単語の発音の点数表）</p>
+<p class="hint" id="ver" data-ver="20261220-4" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版4（英単語の発音の点数表・子どもの画面は日本語と点数だけ）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
