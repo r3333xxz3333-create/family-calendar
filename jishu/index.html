@@ -1426,11 +1426,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], tai:['体積','直方体・立方体・組み合わせた形・容積・cm³とm³とL'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], haya:['速さ','速さ・道のり・時間、時速・分速・秒速のなおし方'], kawa:['変わり方','○と△の式・表・比例'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], godo:['合同な図形','対応する辺と角・三角形と四角形の角・多角形の角の和'], tai:['体積','直方体・立方体・組み合わせた形・容積・cm³とm³とL'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], haya:['速さ','速さ・道のり・時間、時速・分速・秒速のなおし方'], kawa:['変わり方','○と△の式・表・比例'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','tai','fbun','kaku','tenkai','haya','kawa','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','godo','tai','fbun','kaku','tenkai','haya','kawa','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai', 'haya', 'kawa', 'tai'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'godo', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai', 'haya', 'kawa', 'tai'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -1920,6 +1920,145 @@ function kakuHint(p) {
     p.y ? '長方形のたては、円柱のどの長さと同じかな。' : `側面の横は、底面の円のまわり（円周）と同じ。円周 ＝ 直径 × 3.14${p.r ? '。半径を直径になおしてね' : ''}。`,
     '頂点の数 ＝ 底面の辺の数 × 2。逆にたどろう。', '面の数 ＝ 側面の数 ＋ 2。逆にたどろう。', 'まず何角柱かを考えよう。辺の数 ＝ 底面の辺の数 × 3。', '円周 ＝ 直径 × 3.14 だから、直径 ＝ 円周 ÷ 3.14。'][t];
   return [hLoc('kaku', W[0], W[1]), H];
+}
+
+/* ---------- 合同な図形：解説プリント21（三角形・四角形の角、多角形の角の和、合同な図形の対応する辺と角） ---------- */
+const GD_N = n => (n >= 10 ? '十' + ['', '一', '二'][n - 10] : KKN[n]) + '角形';
+const gdR = d => d * Math.PI / 180, gdPol = (p, r, d) => [p[0] + r * Math.cos(gdR(d)), p[1] + r * Math.sin(gdR(d))];
+const gdDir = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI;
+function gdX(p, a1, q, a2) { // p から a1 度、q から a2 度の直線の交点
+  const d1 = [Math.cos(gdR(a1)), Math.sin(gdR(a1))], d2 = [Math.cos(gdR(a2)), Math.sin(gdR(a2))], den = d1[0] * d2[1] - d1[1] * d2[0];
+  const t = ((q[0] - p[0]) * d2[1] - (q[1] - p[1]) * d2[0]) / den; return [p[0] + t * d1[0], p[1] + t * d1[1]];
+}
+function gdTri(bc, b, c, x0 = 0) { const B = [x0, 0], C = [x0 + bc, 0]; return [gdX(B, b, C, 180 - c), B, C]; } // [A, B, C]（左回り）
+const gdLen = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+const gdAng = (c, p, q) => { let d = Math.abs(gdDir(c, p) - gdDir(c, q)) % 360; return d > 180 ? 360 - d : d; };
+const gdCtr = P => [P.reduce((a, q) => a + q[0], 0) / P.length, P.reduce((a, q) => a + q[1], 0) / P.length];
+function gdConvex(P) { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], c = P[(i + 2) % P.length], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (z <= 0.05) return false; } return true; }
+function gdXf(P, rot, flip, dx) { // 回す・うら返す・右へずらす（形は同じ）
+  const c = gdCtr(P), Q = P.map(q => { let x = q[0] - c[0], y = q[1] - c[1]; if (flip) x = -x; const r = gdR(rot); return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]; });
+  const mx = Math.min(...Q.map(q => q[0])), my = Math.min(...Q.map(q => q[1])); return Q.map(q => [q[0] - mx + dx, q[1] - my]);
+}
+/* 図：o.polys＝[[点, 色]]、o.lines＝[[点, 点]]（形の上にひく線）、o.names＝[[点の列, 名前の列]]、o.angs＝[[頂点, 点, 点, 文字]]、o.ticks＝[[点, 点, 本数]]、o.ext＝[点, 点]（のばした線）、o.ra＝[頂点, 点, 点]、o.labs＝[[点, 点, 文字]] */
+function godoFig(o) {
+  const G = [];
+  (o.polys || []).forEach(e => G.push(...e[0])); if (o.ext) G.push(o.ext[0], o.ext[1]);
+  const gx = G.map(q => q[0]), gy = G.map(q => q[1]), u = Math.min(300 / Math.max(.1, Math.max(...gx) - Math.min(...gx)), 210 / Math.max(.1, Math.max(...gy) - Math.min(...gy)), 30);
+  const it = [];
+  if (o.ext) it.push(['line', o.ext[0], o.ext[1]]);
+  (o.polys || []).forEach(e => it.push(['poly', e[0], e[1]]));
+  (o.lines || []).forEach(e => it.push(['line', e[0], e[1], false, '#555']));
+  (o.angs || []).forEach(([c, p, q, t]) => {
+    const a1 = gdDir(c, p); let d = gdDir(c, q) - a1; d = ((d % 360) + 540) % 360 - 180;
+    const r = 15 / u, pts = []; for (let i = 0; i <= 12; i++) pts.push(gdPol(c, r, a1 + d * i / 12));
+    for (let i = 0; i < 12; i++) it.push(['line', pts[i], pts[i + 1]]);
+    const th = Math.abs(d), dist = Math.min(46, 20 + 7 / Math.max(.22, Math.sin(gdR(th / 2)))) / u, m = gdPol(c, dist, a1 + d / 2);
+    it.push(['text', m[0], m[1], t]);
+  });
+  (o.ticks || []).forEach(([p, q, n]) => { const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], a = gdDir(p, q), h = 6 / u;
+    for (let k = 0; k < (n || 1); k++) { const c = gdPol(m, (k - ((n || 1) - 1) / 2) * 5 / u, a); it.push(['line', gdPol(c, h, a + 90), gdPol(c, h, a - 90)]); } });
+  if (o.ra) { const [c, p, q] = o.ra; it.push(['ra', c, [p[0] - c[0], p[1] - c[1]], [q[0] - c[0], q[1] - c[1]]]); }
+  (o.labs || []).forEach(([p, q, t]) => it.push(['lab', p, q, t, 1]));
+  (o.names || []).forEach(([P, N]) => { const c = gdCtr(P); P.forEach((q, i) => { const dx = q[0] - c[0], dy = q[1] - c[1], L = Math.hypot(dx, dy); it.push(['text', q[0], q[1], N[i], 'middle', dx / L * 13, dy / L * 13]); }); });
+  return menFig({al: o.al || '図', items: it});
+}
+function genGodo() {
+  const k = 'godo', t = ri(0, 9), r5 = (a, b) => ri(a / 5, b / 5) * 5;
+  if (t === 0) { let a, b; do { a = r5(30, 95); b = r5(30, 95); } while (a + b > 150 || a + b < 60); return {k, t, ga: a, gb: b}; } // 三角形の残りの角
+  if (t === 1) { const y = ri(0, 1); return y ? {k, t, y, gb: r5(30, 80)} : {k, t, y, ga: ri(2, 12) * 10}; }                     // 二等辺三角形（y=1：底の角から頂角）
+  if (t === 2) { let a, b; do { a = r5(30, 85); b = r5(30, 85); } while (a + b > 140); return {k, t, ga: a, gb: b}; }               // 外の角（a＝角A、b＝角B）
+  if (t === 3) { for (;;) { const A = r5(60, 135), B = Math.random() < 0.35 ? 90 : r5(60, 125), C = r5(60, 125), D = 360 - A - B - C; // 四角形の残りの角
+      if (D < 50 || D > 140) continue; const L = ri(30, 40) / 10; if (gdQuad(A, B, C, L)) return {k, t, A, B, C, L}; } }
+  if (t === 4) return {k, t, ga: r5(50, 80), y: ri(0, 1)};                                                                    // 平行四辺形（y=1：向かい合う角）
+  if (t === 5) return {k, t, n: ri(5, 12)};                                                                                 // n角形の角の和
+  if (t === 6) { const b = r5(35, 75), c = r5(35, 75), bc = ri(8, 14) / 2, m = pick([[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]]);
+    return {k, t, gb: b, gc: c, bc, m, q: ri(0, 5), rot: ri(1, 5) * 60, fl: ri(0, 1)}; }                                            // 合同な三角形（m：A,B,C に対応する D,E,F の番号）
+  if (t === 7) { for (;;) { const A = r5(70, 125), B = r5(60, 100), C = r5(60, 110), L = ri(3, 4); if (360 - A - B - C < 55 || 360 - A - B - C > 130) continue;
+      if (gdQuad(A, B, C, L)) return {k, t, A, B, C, L, s: ri(0, 3), q: ri(0, 4)}; } }                                       // 合同な四角形（s：回すずれ）
+  if (t === 8) { let a, b; do { a = r5(25, 45); b = r5(55, 80); } while (a + b > 125); return {k, t, ga: a, gb: b, y: ri(0, 1)}; } // 平行四辺形と対角線
+  return {k, t, n: ri(5, 12)};                                                                                              // 角の和から何角形
+}
+function gdQuad(A, B, C, L) { // 角A・B・C（左回り A,B,C,D）、AB＝L、BC＝5 の四角形。形がよくなければ null
+  const Bp = [0, 0], Cp = [5, 0], Ap = gdPol(Bp, L, B), D = gdX(Ap, gdDir(Ap, Bp) + A, Cp, 180 - C), P = [Ap, Bp, Cp, D];
+  if (!gdConvex(P)) return null; const s = [gdLen(Ap, D), gdLen(Cp, D)]; if (Math.min(...s) < 1.8 || Math.max(...s) > 7) return null; return P;
+}
+const GD_C = ['#f6d6b8', '#cfe3f5', '#d6ead3', '#f6cfe0'];
+const gd1 = x => Math.round(x * 10) / 10;
+function gdT6(p) { const [A, B, C] = gdTri(p.bc, p.gb, p.gc), P = [A, B, C], s = [gd1(gdLen(A, B)), p.bc, gd1(gdLen(C, A))], Q = gdXf(P, p.rot, p.fl, p.bc + 2.4), N2 = ['D', 'E', 'F'];
+  return {P, Q, s, n2: [0, 1, 2].map(i => N2[p.m[i]])}; }
+function gdT7(p) { const P = gdQuad(p.A, p.B, p.C, p.L), s = [p.L, 5, gd1(gdLen(P[2], P[3])), gd1(gdLen(P[3], P[0]))], N2 = ['E', 'F', 'G', 'H'], Q = gdXf(P, 90 * ((p.s % 3) + 1), false, Math.max(...P.map(q => q[0])) + 2.2);
+  return {P, Q, s, n2: [0, 1, 2, 3].map(i => N2[(i + p.s) % 4])}; }
+function godoFigOf(p) {
+  const t = p.t, [c1, c2, c3, c4] = GD_C;
+  if (t === 0) { const [A, B, C] = gdTri(6, p.ga, p.gb); return godoFig({al: '三角形', polys: [[[A, B, C], c1]], angs: [[B, C, A, p.ga + '°'], [C, A, B, p.gb + '°'], [A, B, C, 'あ']]}); }
+  if (t === 1) { const b = p.y ? p.gb : (180 - p.ga) / 2, [A, B, C] = gdTri(5.5, b, b), T = [[A, B, 1], [C, A, 1]];
+    return godoFig({al: '二等辺三角形', polys: [[[A, B, C], c2]], ticks: T, angs: p.y ? [[B, C, A, p.gb + '°'], [A, B, C, 'い']] : [[A, B, C, p.ga + '°'], [B, C, A, 'い']]}); }
+  if (t === 2) { const [A, B, C] = gdTri(4.6, p.gb, 180 - p.ga - p.gb), X = [7, 0];
+    return godoFig({al: '三角形と外の角', polys: [[[A, B, C], c1]], ext: [C, X], angs: [[B, C, A, p.gb + '°'], [A, B, C, p.ga + '°'], [C, X, A, 'う']]}); }
+  if (t === 3) { const P = gdQuad(p.A, p.B, p.C, p.L), [A, B, C, D] = P, ag = [[A, B, D, p.A + '°'], [C, D, B, p.C + '°'], [D, A, C, 'え']];
+    if (p.B !== 90) ag.push([B, C, A, p.B + '°']); return godoFig({al: '四角形', polys: [[P, c3]], angs: ag, ra: p.B === 90 ? [B, C, A] : null}); }
+  if (t === 4) { const B = [0, 0], C = [5, 0], A = gdPol(B, 3.4, p.ga), D = [A[0] + 5, A[1]];
+    return godoFig({al: '平行四辺形', polys: [[[A, B, C, D], c4]], names: [[[A, B, C, D], ['A', 'B', 'C', 'D']]], angs: [[B, C, A, p.ga + '°'], p.y ? [D, A, C, 'お'] : [C, D, B, 'お']]}); }
+  if (t === 6) { const g = gdT6(p), [A, B, C] = g.P;
+    return godoFig({al: '合同な三角形', polys: [[g.P, c1], [g.Q, c1]], names: [[g.P, ['A', 'B', 'C']], [g.Q, g.n2]], labs: [[A, B, g.s[0] + 'cm'], [B, C, g.s[1] + 'cm'], [C, A, g.s[2] + 'cm']], angs: [[B, C, A, p.gb + '°'], [C, A, B, p.gc + '°']]}); }
+  if (t === 7) { const g = gdT7(p), [A, B, C, D] = g.P;
+    return godoFig({al: '合同な四角形', polys: [[g.P, c2], [g.Q, c2]], names: [[g.P, ['A', 'B', 'C', 'D']], [g.Q, g.n2]], labs: [[A, B, g.s[0] + 'cm'], [B, C, g.s[1] + 'cm'], [C, D, g.s[2] + 'cm'], [D, A, g.s[3] + 'cm']], angs: [[A, B, D, p.A + '°'], [B, C, A, p.B + '°'], [C, D, B, p.C + '°']]}); }
+  if (t === 8) { const A = [0, 3.2], D = [5.4, 3.2], C = gdX(A, -p.ga, D, 180 + p.gb), B = [C[0] - 5.4, C[1]], m = Math.min(B[0], A[0]), S = [A, B, C, D].map(q => [q[0] - m, q[1]]);
+    return godoFig({al: '平行四辺形と対角線', polys: [[S, c1]], names: [[S, ['A', 'B', 'C', 'D']]], lines: [[S[0], S[2]]], angs: [[S[0], S[2], S[3], p.ga + '°'], [S[3], S[0], S[2], p.gb + '°'], p.y ? [S[2], S[0], S[1], 'か'] : [S[2], S[3], S[0], 'か']]}); }
+  return '';
+}
+function gdAnsV(p) {
+  const t = p.t;
+  if (t === 0) return [180 - p.ga - p.gb, '°'];
+  if (t === 1) return [p.y ? 180 - p.gb * 2 : (180 - p.ga) / 2, '°'];
+  if (t === 2) return [p.ga + p.gb, '°'];
+  if (t === 3) return [360 - p.A - p.B - p.C, '°'];
+  if (t === 4) return [p.y ? p.ga : 180 - p.ga, '°'];
+  if (t === 5) return [180 * (p.n - 2), '°'];
+  if (t === 6) { const g = gdT6(p); return p.q < 3 ? [g.s[p.q], 'cm'] : [[180 - p.gb - p.gc, p.gb, p.gc][p.q - 3], '°']; }
+  if (t === 7) { const g = gdT7(p); return p.q < 2 ? [g.s[p.q * 2], 'cm'] : [[p.B, p.C, 360 - p.A - p.B - p.C][p.q - 2], '°']; }
+  if (t === 8) return [p.y ? p.ga : 180 - p.ga - p.gb, '°'];
+  return [p.n, '角形'];
+}
+
+const gdQs = p => { // 合同な図形で聞く辺・角の名前と、もとの図形で対応するもの
+  if (p.t === 6) { const n = gdT6(p).n2, A = ['A', 'B', 'C']; return p.q < 3 ? ['辺' + n[p.q] + n[(p.q + 1) % 3], '辺' + A[p.q] + A[(p.q + 1) % 3]] : ['角' + n[p.q - 3], '角' + A[p.q - 3]]; }
+  const n = gdT7(p).n2, A = ['A', 'B', 'C', 'D']; return p.q < 2 ? ['辺' + n[p.q * 2] + n[p.q * 2 + 1], '辺' + A[p.q * 2] + A[p.q * 2 + 1]] : ['角' + n[p.q - 1], '角' + A[p.q - 1]];
+};
+function godoQ(p) {
+  const t = p.t, f = godoFigOf(p);
+  if (t === 0) return f + 'あ の角の大きさは何度ですか。';
+  if (t === 1) return f + '二等辺三角形です（「｜」は長さが等しい辺のしるし）。い の角の大きさは何度ですか。';
+  if (t === 2) return f + '三角形の1つの辺をのばしました。う の角の大きさは何度ですか。';
+  if (t === 3) return f + (p.B === 90 ? '∟ は直角のしるしです。' : '') + 'え の角の大きさは何度ですか。';
+  if (t === 4) return f + '平行四辺形ABCD です。お の角の大きさは何度ですか。';
+  if (t === 5) return `${GD_N(p.n)}の角の大きさの和は何度ですか。`;
+  if (t === 6) { const n = gdT6(p).n2; return f + `三角形ABC と三角形DEF は合同で、頂点A と ${n[0]}、B と ${n[1]}、C と ${n[2]} が対応しています。${gdQs(p)[0]}の${p.q < 3 ? '長さは何cm' : '大きさは何度'}ですか。`; }
+  if (t === 7) { const n = gdT7(p).n2; return f + `四角形ABCD と四角形EFGH は合同で、頂点A と ${n[0]}、B と ${n[1]}、C と ${n[2]}、D と ${n[3]} が対応しています。${gdQs(p)[0]}の${p.q < 2 ? '長さは何cm' : '大きさは何度'}ですか。`; }
+  if (t === 8) return f + '平行四辺形ABCD に対角線AC をひきました。か の角の大きさは何度ですか。';
+  return `角の大きさの和が ${180 * (p.n - 2)}° の多角形は、何角形ですか。`;
+}
+function godoAns(p) { const [v, unit] = gdAnsV(p); return {f: 'dec', v: Math.round(v * 1000), unit}; }
+function godoExpl(p) {
+  const t = p.t, [v] = gdAnsV(p);
+  if (t === 0) return `三角形の3つの角の和は 180°。180 −（${p.ga} ＋ ${p.gb}）＝ 180 − ${p.ga + p.gb} ＝ ${v} で ${v}°。`;
+  if (t === 1) return p.y ? `二等辺三角形は、等しい辺の下の2つの角が等しい。${p.gb}° が2つで 180 − ${p.gb} × 2 ＝ ${v} で ${v}°。` : `のこりの2つの角は等しい。（180 − ${p.ga}）÷ 2 ＝ ${180 - p.ga} ÷ 2 ＝ ${v} で ${v}°。`;
+  if (t === 2) { const c = 180 - p.ga - p.gb; return `まず三角形の中の角：180 −（${p.ga} ＋ ${p.gb}）＝ ${c}。一直線は 180° なので う ＝ 180 − ${c} ＝ ${v} で ${v}°（${p.ga} ＋ ${p.gb} とも同じ）。`; }
+  if (t === 3) return `四角形の4つの角の和は 360°。${p.B === 90 ? '∟ は 90°。' : ''}360 −（${p.A} ＋ ${p.B} ＋ ${p.C}）＝ 360 − ${p.A + p.B + p.C} ＝ ${v} で ${v}°。`;
+  if (t === 4) return p.y ? `平行四辺形は、向かい合う角の大きさが等しい。お は角B と向かい合うので ${v}°。` : `平行四辺形の となりの2つの角の和は 180°（4つで 360°、向かい合う角が等しい）。180 − ${p.ga} ＝ ${v} で ${v}°。`;
+  if (t === 5) return `1つの頂点から対角線をひくと、三角形が ${p.n} − 2 ＝ ${p.n - 2} こできる。180 × ${p.n - 2} ＝ ${v} で ${v}°。`;
+  if (t === 6 || t === 7) { const [q, o] = gdQs(p); return `${q}に対応するのは${o}。合同な図形では、対応する${q[0] === '辺' ? '辺の長さ' : '角の大きさ'}は等しい。` + (t === 6 && p.q === 3 ? `角A は図に書いていないので 180 −（${p.gb} ＋ ${p.gc}）＝ ${v}。` : t === 7 && p.q === 4 ? `角D は図に書いていないので 360 −（${p.A} ＋ ${p.B} ＋ ${p.C}）＝ ${v}。` : '') + `答えは ${v}${q[0] === '辺' ? 'cm' : '°'}。`; }
+  if (t === 8) return p.y ? `対角線で分けた三角形ABC と三角形CDA は合同。か（角BCA）は角DAC と対応するので ${v}°。` : `三角形ACD で考える。180 −（${p.ga} ＋ ${p.gb}）＝ ${v} で ${v}°。`;
+  return `角の和 ÷ 180 ＝ 三角形の数。${180 * (p.n - 2)} ÷ 180 ＝ ${p.n - 2}。頂点の数は三角形の数 ＋ 2 なので ${p.n - 2} ＋ 2 ＝ ${p.n}。${GD_N(p.n)}。`;
+}
+function godoHint(p) {
+  const t = p.t;
+  const W = [[3, 'ポイント7と例題5'], [3, 'ポイント8と例題7'], [3, 'ポイント7と例題6'], [4, 'ポイント9と例題8'], [4, 'ポイント9と例題9'], [4, 'ポイント10と例題11'], [1, 'ポイント2と例題1'], [1, 'ポイント2・3と例題1'], [4, '例題10'], [4, 'ポイント10']][t];
+  const H = ['三角形の3つの角の和は 180°。わかっている2つの角を先にたしてからひこう。', p.y ? '等しい辺にはさまれていない下の2つの角が等しいよ。' : '180° から上の角をひいたのこりを、2つの等しい角で分けよう。',
+    'まず三角形の中のとなりの角を出そう。一直線は 180°。', '四角形の4つの角の和は 360°。∟ は 90° として入れよう。', p.y ? '平行四辺形で、向かい合う角はどうなっている？' : '平行四辺形のとなりの2つの角をたすと何度になるかな。',
+    '1つの頂点から対角線をひくと、三角形はいくつできるかな（頂点の数 − 2）。', '問題に書いてある「対応する頂点」をたどって、もとの三角形のどこにあたるか見つけよう。', '対応する頂点をたどって、四角形ABCD のどの辺・角にあたるか見つけよう。書いていない角は 360° から。',
+    p.y ? '対角線で分けた2つの三角形は合同。か と対応する角はどれかな。' : '三角形ACD の3つの角の和は 180°。', '角の和 ÷ 180 で三角形の数。頂点の数は三角形の数 ＋ 2。'][t];
+  return [hLoc('godo', W[0], W[1]), H];
 }
 
 /* 見取図（角柱は斜めから見た形、見えない辺は点線） */
@@ -2770,6 +2909,7 @@ function genMath(k) {
   if (k === 'en') return {k, t: ri(0, 5), d: ri(2, 20)};
   if (k === 'graf') return genGraf();
   if (k === 'men') return genMen();
+  if (k === 'godo') return genGodo();
   if (k === 'tai') return genTai();
   if (k === 'heikin') return genHeikin();
   if (k === 'wari2') return genWari2();
@@ -2853,6 +2993,7 @@ function mathAns(p) {
   }
   if (k === 'graf') return grafAns(p);
   if (k === 'men') return menAns(p);
+  if (k === 'godo') return godoAns(p);
   if (k === 'tai') return taiAns(p);
   if (k === 'heikin') return heikinAns(p);
   if (k === 'wari2') return wari2Ans(p);
@@ -2868,7 +3009,7 @@ function mathAns(p) {
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'kaku', 'tenkai', 'haya', 'kawa', 'tai'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'godo', 'kaku', 'tenkai', 'haya', 'kawa', 'tai'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -2929,6 +3070,7 @@ function probH(p) {
   }
   if (k === 'graf') return grafQ(p);
   if (k === 'men') return menQ(p);
+  if (k === 'godo') return godoQ(p);
   if (k === 'tai') return taiQ(p);
   if (k === 'heikin') return heikinQ(p);
   if (k === 'wari2') return wari2Q(p);
@@ -3013,6 +3155,7 @@ function explH(p) {
   }
   if (k === 'graf') return grafExpl(p);
   if (k === 'men') return menExpl(p);
+  if (k === 'godo') return godoExpl(p);
   if (k === 'tai') return taiExpl(p);
   if (k === 'heikin') return heikinExpl(p);
   if (k === 'wari2') return wari2Expl(p);
@@ -3027,7 +3170,7 @@ function explH(p) {
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', tai:'体積', fb:'分数（わり算・小数・分数倍）', haya:'速さ', kawa:'変わり方', kaku:'角柱と円柱', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', godo:'合同な図形', tai:'体積', fb:'分数（わり算・小数・分数倍）', haya:'速さ', kawa:'変わり方', kaku:'角柱と円柱', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -3061,6 +3204,7 @@ function hintOf(p) {
   }
   if (k === 'graf') return grafHint(p);
   if (k === 'men') return menHint(p);
+  if (k === 'godo') return godoHint(p);
   if (k === 'tai') return taiHint(p);
   if (k === 'heikin') return heikinHint(p);
   if (k === 'wari2') return wari2Hint(p);
@@ -3505,7 +3649,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-17" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版17（算数に「体積」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-18" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版18（算数に「合同な図形」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
