@@ -1426,11 +1426,11 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], haya:['速さ','速さ・道のり・時間、時速・分速・秒速のなおし方'], kawa:['変わり方','○と△の式・表・比例'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], tai:['体積','直方体・立方体・組み合わせた形・容積・cm³とm³とL'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], haya:['速さ','速さ・道のり・時間、時速・分速・秒速のなおし方'], kawa:['変わり方','○と△の式・表・比例'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
-const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','fbun','kaku','tenkai','haya','kawa','bun','setsu'], n:5};
+const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','tai','fbun','kaku','tenkai','haya','kawa','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
-const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai', 'haya', 'kawa'];
+const MK_NEW = ['tani', 'graf', 'heikin', 'men', 'dkake', 'dwari', 'wari2', 'fbun', 'kaku', 'tenkai', 'haya', 'kawa', 'tai'];
 const mathSet = () => { const m = setting().math || {}; let kinds = Array.isArray(m.kinds) ? m.kinds.filter(x => MK[x]) : DEF_MATH.kinds.slice(); if (Array.isArray(m.kinds)) { const kn = Array.isArray(m.known) ? m.known : []; MK_NEW.forEach(k => { if (MK[k] && !kn.includes(k) && !kinds.includes(k)) kinds.push(k); }); } return {kinds, n: [3, 5, 10].includes(+m.n) ? +m.n : DEF_MATH.n}; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
@@ -2136,6 +2136,126 @@ function tenkaiHint(p) {
   return [hLoc('kaku', p.t === 2 ? 5 : 4, p.t === 0 ? 'ポイント7・8と例題8' : p.t === 1 ? 'ポイント8と例題7' : 'ポイント9・10と例題9'),
     p.t === 0 ? `まず側面の4つの長方形をよこにならべよう（横の長さの合計は 底面のまわり ＝ ${2 * (p.ta + p.tb)}cm、たては ${p.h}cm）。つぎに、上と下に底面をつけよう。` : p.t === 1 ? `まず側面を1つの長方形にまとめよう（横 4 ＋ 5 ＋ 3 ＝ 12cm、たて ${p.h}cm）。底面の三角形は、4cm か 3cm の辺にくっつけると方眼の点にのるよ。` : `円周 ＝ 直径 × 3.14。長方形の横 ${decS(p.d * 3140, 3)}cm が円周だよ。${p.r ? '半径と直径に気をつけて。' : ''}`];
 }
+/* ---------- 体積（直方体・立方体・組み合わせた形・容積・単位）：解説プリント19 ---------- */
+const TP3 = (x, y, z) => [x + z * .45, y + z * .32];
+const TCF = '#cfe3f5', TCT = '#e8f1fb', TCR = '#a9c8e8';
+function taiBox(w, h, d, o = {}) {
+  const it = [], q = TP3;
+  if (!o.grid) it.push(['line', q(0, 0, d), q(w, 0, d), true, '#777'], ['line', q(0, 0, d), q(0, h, d), true, '#777'], ['line', q(0, 0, 0), q(0, 0, d), true, '#777']);
+  it.push(['poly', [q(0, 0, 0), q(w, 0, 0), q(w, h, 0), q(0, h, 0)], TCF], ['poly', [q(0, h, 0), q(w, h, 0), q(w, h, d), q(0, h, d)], o.open ? '#fff' : TCT], ['poly', [q(w, 0, 0), q(w, 0, d), q(w, h, d), q(w, h, 0)], TCR]);
+  if (o.open) it.push(['poly', [q(1, h, 1), q(w - 1, h, 1), q(w - 1, h, d - 1), q(1, h, d - 1)], '#f4f8fc']);
+  if (o.grid) { const g = '#5b7ba3';
+    for (let i = 1; i < w; i++) it.push(['line', q(i, 0, 0), q(i, h, 0), false, g], ['line', q(i, h, 0), q(i, h, d), false, g]);
+    for (let j = 1; j < h; j++) it.push(['line', q(0, j, 0), q(w, j, 0), false, g], ['line', q(w, j, 0), q(w, j, d), false, g]);
+    for (let k = 1; k < d; k++) it.push(['line', q(0, h, k), q(w, h, k), false, g], ['line', q(w, 0, k), q(w, h, k), false, g]); }
+  const u = o.u || 'cm';
+  if (o.labs !== false) it.push(['lab', q(0, 0, 0), q(w, 0, 0), w + u, 1], ['lab', q(w, 0, d), q(w, h, d), h + u, 1], ['lab', q(w, 0, 0), q(w, 0, d), d + u, 1]);
+  return it;
+}
+function taiStep(W, a, H, H1, D) {
+  const q = TP3;
+  return [['poly', [q(0, 0, 0), q(W, 0, 0), q(W, H1, 0), q(a, H1, 0), q(a, H, 0), q(0, H, 0)], TCF], ['poly', [q(0, H, 0), q(a, H, 0), q(a, H, D), q(0, H, D)], TCT],
+    ['poly', [q(a, H1, 0), q(W, H1, 0), q(W, H1, D), q(a, H1, D)], TCT], ['poly', [q(a, H1, 0), q(a, H1, D), q(a, H, D), q(a, H, 0)], TCR], ['poly', [q(W, 0, 0), q(W, 0, D), q(W, H1, D), q(W, H1, 0)], TCR],
+    ['lab', q(0, 0, 0), q(W, 0, 0), W + 'cm', 1], ['lab', q(0, 0, 0), q(0, H, 0), H + 'cm', -1], ['lab', q(0, H, 0), q(a, H, 0), a + 'cm', 1], ['lab', q(W, 0, D), q(W, H1, D), H1 + 'cm', 1], ['lab', q(W, 0, 0), q(W, 0, D), D + 'cm', 1]];
+}
+const TAI_T = 13;
+function genTai() {
+  const k = 'tai', t = ri(0, TAI_T - 1);
+  if (t === 0) return {k, t, w: ri(2, 5), h: ri(2, 4), d: ri(2, 4)};
+  if (t === 1) { let w, h, d; do { w = ri(3, 12); h = ri(2, 10); d = ri(2, 9); } while (w === h && h === d); return {k, t, w, h, d}; }
+  if (t === 2) return {k, t, e: ri(2, 12)};
+  if (t === 3) return {k, t, s: ri(0, 1), w: ri(3, 12), h: ri(2, 10), d: ri(2, 9)};
+  if (t === 4) return {k, t, s: ri(0, 1), e: ri(2, 10)};
+  if (t === 5) return {k, t, w: ri(2, 9), h: ri(2, 6), d: ri(2, 9)};
+  if (t === 6) return {k, t, w: ri(3, 12), h: ri(2, 12), d: ri(2, 9)};
+  if (t === 7) { const W = ri(7, 14), a = ri(2, W - 4), H = ri(5, 10); return {k, t, W, e: a, H, H1: ri(2, H - 2), D: ri(3, 8)}; }
+  if (t === 8) return {k, t, w: ri(8, 30), h: ri(5, 20), d: ri(6, 24)};
+  if (t === 9) { let w, h, d; do { w = pick([10, 15, 20, 25, 30, 40, 50]); d = pick([10, 20, 25, 30, 40]); h = pick([5, 8, 10, 12, 15, 20, 30]); } while (w * h * d % 100); return {k, t, w, h, d}; }
+  if (t === 10) { const s = ri(0, 1); return {k, t, s, x: Math.random() < 0.5 ? [ri(2, 9), 0] : [nz(11, 99), 1]}; }
+  if (t === 11) { const u = ri(0, 5);
+    if (u === 0) return {k, t, u, x: Math.random() < 0.5 ? [ri(2, 9), 0] : [nz(11, 49), 1]};
+    if (u === 1) return {k, t, u, x: [ri(2, 9), 0]};
+    if (u === 2) return {k, t, u, x: [pick([50, 100, 150, 200, 250, 300, 350, 500, 750]), 0]};
+    if (u === 3) return {k, t, u, x: Math.random() < 0.5 ? [ri(2, 9), 0] : [nz(11, 49), 1]};
+    if (u === 4) return {k, t, u, x: [ri(2, 9), 0]};
+    return {k, t, u, s: ri(0, 1), x: [ri(2, 9), 0]}; }
+  return {k, t, m: ri(1, 3), sd: ri(0, 2), e: pick([10, 20, 30, 40, 50, 60]), f: pick([10, 20, 25, 30, 40, 50])};
+}
+const taiV = p => { const t = p.t;
+  if (t === 0 || t === 1 || t === 5 || t === 6) return p.w * p.h * p.d;
+  if (t === 2) return p.e * p.e * p.e;
+  if (t === 3) return p.s ? p.w * p.h * p.d : p.w * p.d;
+  if (t === 4) return p.s ? p.e * p.e * p.e : p.e * p.e;
+  if (t === 7) return p.e * p.D * p.H + (p.W - p.e) * p.D * p.H1;
+  if (t === 8) return p.w * p.h * p.d;
+  if (t === 9) return p.w * p.h * p.d;
+  if (t === 12) return p.m * 100 * p.e * p.f;
+  return 0; };
+const taiX = x => decS(x[0], x[1]);
+const taiXv = (x, mul) => x[0] * mul / Math.pow(10, x[1]); // x × mul（mul は 10 のべき）
+const TAI_11 = [['L', 'cm³', 1000], ['dL', 'cm³', 100], ['mL', 'cm³', 1], ['cm³', 'L', .001], ['cm³', 'dL', .01]];
+function taiQ(p) {
+  const t = p.t, F = o => menFig(o);
+  if (t === 0) return F({al: 'つみ木', items: taiBox(p.w, p.h, p.d, {grid: true, labs: false})}) + '1辺 1cm の立方体のつみ木で作りました。体積は何cm³ ですか。';
+  if (t === 1) return F({al: '直方体', items: taiBox(p.w, p.h, p.d)}) + '直方体の体積を求めましょう。';
+  if (t === 2) return F({al: '立方体', items: taiBox(p.e, p.e, p.e)}) + '立方体の体積を求めましょう。';
+  if (t === 3) return F({al: '直方体', items: taiBox(p.w, p.h, p.d)}) + (p.s ? 'この直方体の<b>体積</b>は何cm³ ですか。' : `この直方体の、<b>下の面</b>（たて ${p.d}cm・横 ${p.w}cm の長方形）の<b>面積</b>は何cm² ですか。`);
+  if (t === 4) return p.s ? `1辺 ${p.e}cm の<b>立方体の体積</b>は何cm³ ですか。` : `1辺 ${p.e}cm の<b>正方形の面積</b>は何cm² ですか。`;
+  if (t === 5) return `たて ${p.d}m、横 ${p.w}m、高さ ${p.h}m の直方体の体積は何m³ ですか。`;
+  if (t === 6) return `体積が ${p.w * p.h * p.d}cm³ で、たて ${p.d}cm、横 ${p.w}cm の直方体があります。高さは何cm ですか。`;
+  if (t === 7) return F({al: '組み合わせた形', items: taiStep(p.W, p.e, p.H, p.H1, p.D)}) + '組み合わせた形の体積を求めましょう。';
+  if (t === 8) return F({al: '入れもの', items: taiBox(p.w + 2, p.h + 1, p.d + 2, {open: true})}) + '板の厚さが 1cm の、ふたのない入れものです。長さは外のりです。容積は何cm³ ですか。';
+  if (t === 9) return `内のりが たて ${p.d}cm、横 ${p.w}cm、深さ ${p.h}cm の入れものがあります。この入れものには、水が何L 入りますか。`;
+  if (t === 10) return p.s ? `${N0(taiXv(p.x, 1000000))}cm³ は何m³ ですか。` : `${taiX(p.x)}m³ は何cm³ ですか。`;
+  if (t === 11) { if (p.u === 5) return p.s ? `${p.x[0]}m³ は何L ですか。` : `${p.x[0]}kL は何m³ ですか。`;
+    const r = TAI_11[p.u], val = p.u >= 3 ? N0(taiXv(p.x, p.u === 3 ? 1000 : 100)) : taiX(p.x); return `${val}${r[0]} は何${r[1]} ですか。`; }
+  const s = [`${p.m}m`, `${p.e}cm`, `${p.f}cm`], L = ['たて', '横', '高さ'], o = [s[(3 - p.sd) % 3], s[(4 - p.sd) % 3], s[(5 - p.sd) % 3]];
+  return `${L[0]} ${o[0]}、${L[1]} ${o[1]}、${L[2]} ${o[2]} の直方体の体積は何cm³ ですか。`;
+}
+const N0 = n => String(Math.round(n));
+function taiAns(p) {
+  const t = p.t, V = taiV(p), A = (v, unit) => ({f: 'dec', v: Math.round(v), unit, len: 10});
+  if (t === 3 || t === 4) return A(V * 1000, p.s ? 'cm³' : 'cm²');
+  if (t === 5) return A(V * 1000, 'm³');
+  if (t === 6) return A(p.h * 1000, 'cm');
+  if (t === 9) return A(V, 'L');
+  if (t === 10) return p.s ? A(taiXv(p.x, 1000), 'm³') : A(taiXv(p.x, 1000000000), 'cm³');
+  if (t === 11) { if (p.u === 5) return p.s ? A(p.x[0] * 1000000, 'L') : A(p.x[0] * 1000, 'm³');
+    const r = TAI_11[p.u]; return A(p.u >= 3 ? taiXv(p.x, p.u === 3 ? 1000 : 1000) : taiXv(p.x, r[2] * 1000), r[1]); }
+  return A(V * 1000, 'cm³');
+}
+function taiExpl(p) {
+  const t = p.t, V = taiV(p);
+  if (t === 0) return `1だんに たて ${p.d}こ × 横 ${p.w}こ ＝ ${p.d * p.w}こ。それが ${p.h}だん あるので、${p.d} × ${p.w} × ${p.h} ＝ ${V}。1cm³ が ${V}こ分で ${V}cm³。`;
+  if (t === 1) return `直方体の体積 ＝ たて × 横 × 高さ。${p.d} × ${p.w} × ${p.h} ＝ ${V} で ${V}cm³。`;
+  if (t === 2) return `立方体の体積 ＝ 1辺 × 1辺 × 1辺。${p.e} × ${p.e} ＝ ${p.e * p.e}、${p.e * p.e} × ${p.e} ＝ ${V} で ${V}cm³。`;
+  if (t === 3) return p.s ? `体積は たて × 横 × 高さ。${p.d} × ${p.w} × ${p.h} ＝ ${V} で ${V}cm³（体積の単位は cm³）。` : `面積は たて × 横。${p.d} × ${p.w} ＝ ${V} で ${V}cm²（面積の単位は cm²。高さの ${p.h}cm は使わない）。`;
+  if (t === 4) return p.s ? `立方体の体積は ${p.e} × ${p.e} × ${p.e} ＝ ${V} で ${V}cm³（3回かけたので cm³）。` : `正方形の面積は ${p.e} × ${p.e} ＝ ${V} で ${V}cm²（2回かけたので cm²）。`;
+  if (t === 5) return `大きな体積も公式が使える。${p.d} × ${p.w} × ${p.h} ＝ ${V} で ${V}m³。`;
+  if (t === 6) return `高さ ＝ 体積 ÷（たて × 横）。${p.d} × ${p.w} ＝ ${p.d * p.w}、${p.w * p.h * p.d} ÷ ${p.d * p.w} ＝ ${p.h} で ${p.h}cm（長さなので cm）。`;
+  if (t === 7) { const b = p.W - p.e, x = p.e * p.D * p.H, y = b * p.D * p.H1, big = p.W * p.D * p.H, cut = b * p.D * (p.H - p.H1);
+    return `分ける：左は ${p.e} × ${p.D} × ${p.H} ＝ ${x}、右は横が ${p.W} − ${p.e} ＝ ${b}cm なので ${b} × ${p.D} × ${p.H1} ＝ ${y}。${x} ＋ ${y} ＝ ${V}。<br>ひく：${p.W} × ${p.D} × ${p.H} ＝ ${big} から、欠けた分 ${b} × ${p.D} × ${p.H - p.H1} ＝ ${cut} をひいて ${V}。答えは ${V}cm³。`; }
+  if (t === 8) return `内のりで計算する。たて ${p.d + 2} − 2 ＝ ${p.d}、横 ${p.w + 2} − 2 ＝ ${p.w}、深さは底の板だけひいて ${p.h + 1} − 1 ＝ ${p.h}。${p.d} × ${p.w} × ${p.h} ＝ ${V} で ${V}cm³。`;
+  if (t === 9) return `容積は ${p.d} × ${p.w} × ${p.h} ＝ ${V}（cm³）。1000cm³ ＝ 1L なので、${V} ÷ 1000 ＝ ${decS(V, 3)} で ${decS(V, 3)}L。`;
+  if (t === 10) return p.s ? `1m³ ＝ 1000000cm³ なので、1000000 でわる（小数点を左へ6けた）。${N0(taiXv(p.x, 1000000))} ÷ 1000000 ＝ ${taiX(p.x)} で ${taiX(p.x)}m³。` : `1m³ ＝ 100 × 100 × 100 ＝ 1000000cm³ なので、${taiX(p.x)} × 1000000 ＝ ${N0(taiXv(p.x, 1000000))} で ${N0(taiXv(p.x, 1000000))}cm³。`;
+  if (t === 11) { const x = p.x;
+    if (p.u === 0) return `1L ＝ 1000cm³（1辺 10cm の立方体）。${taiX(x)} × 1000 ＝ ${N0(taiXv(x, 1000))} で ${N0(taiXv(x, 1000))}cm³。`;
+    if (p.u === 1) return `1dL は 1L の 10分の1 なので 1000 ÷ 10 ＝ 100cm³。${x[0]} × 100 ＝ ${x[0] * 100} で ${x[0] * 100}cm³。`;
+    if (p.u === 2) return `1mL ＝ 1cm³。だから ${x[0]}mL ＝ ${x[0]}cm³。`;
+    if (p.u === 3) return `1000cm³ ＝ 1L なので 1000 でわる。${N0(taiXv(x, 1000))} ÷ 1000 ＝ ${taiX(x)} で ${taiX(x)}L。`;
+    if (p.u === 4) return `100cm³ ＝ 1dL なので 100 でわる。${x[0] * 100} ÷ 100 ＝ ${x[0]} で ${x[0]}dL。`;
+    return p.s ? `1m³ ＝ 1kL ＝ 1000L。${x[0]} × 1000 ＝ ${x[0] * 1000} で ${x[0] * 1000}L。` : `1kL ＝ 1000L ＝ 1m³。だから ${x[0]}kL ＝ ${x[0]}m³。`; }
+  return `単位をそろえる。${p.m}m ＝ ${p.m * 100}cm。${p.m * 100} × ${p.e} × ${p.f} ＝ ${V} で ${V}cm³。`;
+}
+function taiHint(p) {
+  const t = p.t, u = p.u || 0;
+  return [hLoc('tai', [1, 1, 1, 1, 1, 3, 2, 2, 2, 3, 3, 3, 3][t], ['ポイント1と例題1', 'ポイント2と例題2', 'ポイント2と例題3', '下の「まちがえやすい！」', '下の「まちがえやすい！」', 'ポイント6と例題7', 'ポイント3と例題4', 'ポイント4と例題5', 'ポイント5と例題6', 'ポイント7と例題9', '例題8', 'ポイント7の表', 'ポイント8と例題10'][t]),
+    ['1だんに何こあるか数えて、それが何だんあるか見よう。', 'たて × 横 × 高さ。3つの長さをかけよう。', '1辺 × 1辺 × 1辺。2回かけたら、もう1回かけるのをわすれずに。',
+     p.s ? '体積は たて × 横 × 高さ。単位は cm³。' : '面積は たて × 横 の2つだけ。高さは使わない。単位は cm²。', p.s ? '立方体は3回かける。単位は cm³。' : '正方形は2回かける。単位は cm²。',
+     'm でも同じ公式。たて × 横 × 高さ。', '先に たて × 横 を計算して、体積をそれでわろう。', '2つの直方体に分けてたすか、大きな直方体から欠けた分をひこう。図にない長さは、引き算で出そう。',
+     'たて・横は板2まい分（2cm）、深さは底の1まい分（1cm）ひいた内のりで計算しよう。', 'まず cm³ で容積を出して、1000cm³ ＝ 1L で直そう。', p.s ? '1000000 でわる。0を6こ消すか、小数点を左へ6けた。' : '1m³ ＝ 1000000cm³。0が6こだよ。',
+     ['1L ＝ 1000cm³ だよ。', '1dL ＝ 100cm³ だよ。', '1mL ＝ 1cm³ だよ。', '1000cm³ ＝ 1L。1000 でわろう。', '100cm³ ＝ 1dL。100 でわろう。', '1kL ＝ 1000L ＝ 1m³ だよ。'][u], 'm を cm になおしてから計算しよう。1m ＝ 100cm。'][t]];
+}
 /* ---------- 小数のかけ算（いろいろ）：解説プリント13 ---------- */
 // 小数は [整数, 小数点から右のけた数]。答えは 10000倍の整数（A.p = 4）
 const DKP = 4;
@@ -2650,6 +2770,7 @@ function genMath(k) {
   if (k === 'en') return {k, t: ri(0, 5), d: ri(2, 20)};
   if (k === 'graf') return genGraf();
   if (k === 'men') return genMen();
+  if (k === 'tai') return genTai();
   if (k === 'heikin') return genHeikin();
   if (k === 'wari2') return genWari2();
   if (k === 'dkake') return genDkake();
@@ -2732,6 +2853,7 @@ function mathAns(p) {
   }
   if (k === 'graf') return grafAns(p);
   if (k === 'men') return menAns(p);
+  if (k === 'tai') return taiAns(p);
   if (k === 'heikin') return heikinAns(p);
   if (k === 'wari2') return wari2Ans(p);
   if (k === 'dkake') return dkAns(p);
@@ -2746,7 +2868,7 @@ function mathAns(p) {
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
 }
-const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'kaku', 'tenkai', 'haya', 'kawa'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
+const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'kaku', 'tenkai', 'haya', 'kawa', 'tai'].includes(p.k) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
 function customMS(it) { return {p: {k: 'custom', id: it.id, q: it.q || it.a, ex: it.ex || ''}, mode: 'rev', vals: [], focus: 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function probH(p) {
@@ -2807,6 +2929,7 @@ function probH(p) {
   }
   if (k === 'graf') return grafQ(p);
   if (k === 'men') return menQ(p);
+  if (k === 'tai') return taiQ(p);
   if (k === 'heikin') return heikinQ(p);
   if (k === 'wari2') return wari2Q(p);
   if (k === 'dkake') return dkQ(p);
@@ -2890,6 +3013,7 @@ function explH(p) {
   }
   if (k === 'graf') return grafExpl(p);
   if (k === 'men') return menExpl(p);
+  if (k === 'tai') return taiExpl(p);
   if (k === 'heikin') return heikinExpl(p);
   if (k === 'wari2') return wari2Expl(p);
   if (k === 'dkake') return dkExpl(p);
@@ -2903,7 +3027,7 @@ function explH(p) {
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
-const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', fb:'分数（わり算・小数・分数倍）', haya:'速さ', kawa:'変わり方', kaku:'角柱と円柱', bun:'文章題'};
+const PRN = {yaku:'約分', tsu:'通分', fr:'分数のたし算・ひき算', dec:'小数のかけ算・わり算', tak:'正多角形', wari:'割合', wari2:'割合（2）', en:'円周と直径', tani:'単位量あたりの大きさ', graf:'割合のグラフ', heikin:'平均とその利用', dk:'小数のかけ算', warizan:'小数のわり算', men:'面積', tai:'体積', fb:'分数（わり算・小数・分数倍）', haya:'速さ', kawa:'変わり方', kaku:'角柱と円柱', bun:'文章題'};
 const hLoc = (pr, pg, w) => `解説プリント「${PRN[pr]}」の${pg}ページ、${w}を見よう。`;
 function hintOf(p) {
   const k = p.k, t = p.t;
@@ -2937,6 +3061,7 @@ function hintOf(p) {
   }
   if (k === 'graf') return grafHint(p);
   if (k === 'men') return menHint(p);
+  if (k === 'tai') return taiHint(p);
   if (k === 'heikin') return heikinHint(p);
   if (k === 'wari2') return wari2Hint(p);
   if (k === 'dkake') return dkHint(p);
@@ -3380,7 +3505,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-16" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版16（算数に「速さ」「変わり方」を追加）</p>
+<p class="hint" id="ver" data-ver="20261220-17" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版17（算数に「体積」を追加）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
