@@ -663,6 +663,9 @@ async function importTsuika() {
       let start = redo ? (okS && b.start > t ? b.start : t) : (okS && (b.start > t || (fill && how === 'learn')) ? (b.start > t ? b.start : t) : nextWD(addDays(t, 1)));
       start = nextWD(start);
       const per = [1, 2, 3, 4, 5].includes(+b.per) ? +b.per : 2;
+      // 出し直し（now）に start があるときは、その日から出す（きょうより前ならきょうから）。start がなければ今までどおりあしたから
+      const nowDue = how === 'now' && okS ? (b.start > t ? b.start : t) : addDays(t, 1);
+      const ansOn = (id, d) => answers().some(a => a.item === id && a.d === d);
       // 同じことばがもうあるときは、新しいまとまりで上書きする（本人の希望 12/20「重複するものは上書きで」）。id と答えの記録はそのまま、意味・読み・例文と出し方を新しくする。
       // 同じことばが2つ以上あるときは、答えの記録がいちばん多いものを上書きし、ほかは消す（答えの記録があるものは消さずに「覚えた」にする）。二重にしない。
       const nAns = id => answers().filter(a => a.item === id).length;
@@ -686,12 +689,14 @@ async function importTsuika() {
         if (same) {
           if (x.type === 'm') {
             // 文で答える問題はこれまでどおり：まちがえた問題として来たときだけ出し直しに入れる
-            if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:addDays(t, 1)}; S.items[n.id] = n; writes.push(rput('items', n)); changed++; }
+            if (how === 'now' && ['cand', 'done'].includes(same.status)) { const n = {...same, status:'active', stage:0, due:nowDue}; S.items[n.id] = n; writes.push(rput('items', n)); changed++; }
             continue;
           }
           const n = {...same, a:x.a, r:x.r, s:x.s, src};
           if (how === 'learn') Object.assign(n, {status:'learn', learnOn:learnDay(x.type), stage:0, due:''});
-          else if (how === 'now' && !['active', 'wait'].includes(same.status)) Object.assign(n, {status:'active', stage:0, due:addDays(t, 1)});
+          else if (how === 'now' && !['active', 'wait'].includes(same.status)) Object.assign(n, {status:'active', stage:0, due:nowDue});
+          // もう出し直しに入っていて、まだ一度も○になっていない字は、start の日まで前に出す（その日にもう答えた字は動かさない）
+          else if (how === 'now' && okS && same.status === 'active' && !(same.stage > 0) && same.due > nowDue && !ansOn(same.id, t)) n.due = nowDue;
           S.items[n.id] = n; writes.push(rput('items', n)); changed++;
           for (const e of r.extra) {
             if (nAns(e.id)) { if (e.status !== 'done') { const d = {...e, status:'done', due:''}; S.items[d.id] = d; writes.push(rput('items', d)); } }
@@ -701,9 +706,9 @@ async function importTsuika() {
         }
         if (redo) continue; // やり直しでは、新しく作らない（消したことばを戻さない）
         let o;
-        if (x.type === 'm') o = {id, type:'m', kind:'custom', a:x.q, r:'答えの例：' + x.ex, q:x.q, ex:x.ex, ...(x.h1 ? {h1:x.h1} : {}), ...(x.h2 ? {h2:x.h2} : {}), s:'', src, status: how === 'cand' ? 'cand' : 'active', stage:0, due: how === 'cand' ? '' : addDays(t, 1), added:t};
+        if (x.type === 'm') o = {id, type:'m', kind:'custom', a:x.q, r:'答えの例：' + x.ex, q:x.q, ex:x.ex, ...(x.h1 ? {h1:x.h1} : {}), ...(x.h2 ? {h2:x.h2} : {}), s:'', src, status: how === 'cand' ? 'cand' : 'active', stage:0, due: how === 'cand' ? '' : how === 'now' ? nowDue : addDays(t, 1), added:t};
         else if (how === 'learn') o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status:'learn', learnOn:learnDay(x.type), stage:0, due:'', added:t};
-        else o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status: how === 'now' ? 'active' : 'cand', stage:0, due: how === 'now' ? addDays(t, 1) : '', added:t};
+        else o = {id, type:x.type, a:x.a, r:x.r, s:x.s, src, status: how === 'now' ? 'active' : 'cand', stage:0, due: how === 'now' ? nowDue : '', added:t};
         o.by = 'claude';
         S.items[id] = o; writes.push(rput('items', o)); added++;
         if (x.type === 'k') kanji.push(x.a);
@@ -4803,7 +4808,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-27" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版27（まちがえたところの重点練習）</p>
+<p class="hint" id="ver" data-ver="20261221-28" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版28（テストの6問を12/21から出し直し）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
