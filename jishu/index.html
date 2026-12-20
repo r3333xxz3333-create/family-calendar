@@ -643,6 +643,7 @@ async function importTsuika() {
     let j;
     try { const r = await fetch(TSUIKA_URL + '?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return 0; j = await r.json(); } catch (e) { return 0; }
     const batches = (j && Array.isArray(j.batches)) ? j.batches : [];
+    { const nf = (j && Array.isArray(j.focus)) ? j.focus : []; if (JSON.stringify(nf) !== JSON.stringify(FOCUS)) { FOCUS = nf; if (MS.math && MS.math.step === 'q' && !(MS.math.vals || []).length) MS.math = null; mathKey = ''; } }
     const mark = S.settings.tsuika || {id:'tsuika', done:{}};
     const done = {...(mark.done || {})};
     const t = today(); let added = 0, changed = 0; const kanji = [];
@@ -1151,7 +1152,7 @@ function renderRev(q, force) {
   const head = q === 't' ? `<div class="row"><span class="tag">週末テスト・${it.type === 'e' ? '英単語（書き・発音）' : '漢字'}</span>${wmT && wtCarry(wmT).has(it.id) ? '<span class="ttag">先週から繰り越し</span>' : ''}<span class="hint" style="margin:0">あと ${left} こ</span></div>`
     : `<div class="row"><span class="tag">${q === 'k' ? '漢字' : q === 'e' ? '英単語' : '出し直し・' + esc(mkName(it))}</span><span class="tag g">${esc(STAGE[Math.min(it.stage || 0, 2)])}</span><span class="hint" style="margin:0">あと ${left} こ</span></div>`;
   if (q === 'm') {
-    if (!cur.ms) cur.ms = it.kind === 'custom' ? customMS(it) : newMS(it.kind, 'rev');
+    if (!cur.ms) cur.ms = it.kind === 'custom' ? customMS(it) : newMS(Number.isInteger(it.lt) ? [it.kind, it.lt] : it.kind, 'rev');
     MS.rev = cur.ms;
     box.innerHTML = mathCardH('rev', head); mountMath('rev', box); return;
   }
@@ -1658,8 +1659,8 @@ function renderPlans() {
   /* 算数 */
   { const box = $('#mplan');
     if (box) {
-      const base = mathMain(), rows = [0, 1, 2, 3].map(i => { const mon = addDays(m0, i * 7), pk = weekPick(mon);
-        return `<div class="it"><span style="flex:none;min-width:6.5em"><b>${esc(otWeekName(mon))}</b><br><small class="hint" style="margin:0">${esc(jd(mon))}〜</small></span>${pk.length ? `<span class="tag">週ごとの単元</span><span style="flex:1 1 12em">${pk.map(u => esc(muName(u))).join('・')}</span>` : base.kinds.length ? `<span class="tag g">いつもの問題</span><span class="m" style="flex:1 1 12em">②で選んだ ${base.kinds.length} しゅるいから</span>` : `<span class="tag g">お休み</span><span class="m">算数は出ません</span>`}</div>`; }).join('');
+      const base = mathMain(), rows = [0, 1, 2, 3].map(i => { const mon = addDays(m0, i * 7), pk = weekPick(mon), fw = focusIn(mon);
+        return `<div class="it"><span style="flex:none;min-width:6.5em"><b>${esc(otWeekName(mon))}</b><br><small class="hint" style="margin:0">${esc(jd(mon))}〜</small></span>${fw ? `<span class="tag">重点練習</span><span style="flex:1 1 12em">${esc(jd(fw.from))}〜${esc(jd(focusTo(fw)))}は ${esc(fw.src || 'まちがえたところ')}（1日 ${mathSet(fw.from).n} 問）。この日は①②より先に出ます</span>` : pk.length ? `<span class="tag">週ごとの単元</span><span style="flex:1 1 12em">${pk.map(u => esc(muName(u))).join('・')}</span>` : base.kinds.length ? `<span class="tag g">いつもの問題</span><span class="m" style="flex:1 1 12em">②で選んだ ${base.kinds.length} しゅるいから</span>` : `<span class="tag g">お休み</span><span class="m">算数は出ません</span>`}</div>`; }).join('');
       const sm = $('#ot-m small'); if (sm) sm.textContent = weekPick(m0).length ? (m0 === monOf(t) ? '今週' : '来週') + ' 単元' : '';
       box.innerHTML = `<div class="card"><p style="margin-top:0">${base.kinds.length || [0, 1, 2, 3].some(i => weekPick(addDays(m0, i * 7)).length) ? `毎日の算数は <b>${base.n} 問</b>（ノルマ）。おわったら「おまけ」でもっと解けます。` : 'いまは、算数の問題は出ていません。①で単元を選ぶか、②で問題を選ぶと出ます。'}</p><div class="list">${rows}</div>${isWE(t) ? '<p class="hint" style="margin:8px 0 0">きょうは週末なので、来週から出しています。</p>' : ''}<p class="hint" style="margin-bottom:0">決め方：①で単元を選んだ週は、その単元だけが出ます。選んでいない週は、②の「いつも出す問題」から出ます。まちがえた問題の出し直しは、どちらの週でも出ます。「勉強しない日」は設定のタブで選べます。</p></div>`;
     }
@@ -1926,7 +1927,7 @@ async function soFetch(word) {
 }
 
 /* ---------- 算数 ---------- */
-const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], godo:['合同な図形','対応する辺と角・三角形と四角形の角・多角形の角の和'], tai:['体積','直方体・立方体・組み合わせた形・容積・cm³とm³とL'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], haya:['速さ','速さ・道のり・時間、時速・分速・秒速のなおし方'], kawa:['変わり方','○と△の式・表・比例'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], sho10:['整数と小数','10倍・100倍・1/10・1/100、0.01の何こ分、カード'], hirei:['比例','表の空らん・比例しているか・式・比例を使って'], bai:['倍数と公倍数','偶数と奇数・倍数・最小公倍数・バスの時刻・正方形'], yakusu:['約数と公約数','約数・最大公約数・正方形に切る・分ける'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
+const MK = {yaku:['約分','分数をかんたんにする'], tsu:['通分','分母をそろえる'], fadd:['分数のたし算','分母がちがう分数'], fsub:['分数のひき算','分母がちがう分数'], dmul:['小数のかけ算','小数×小数'], dkake:['小数のかけ算（いろいろ）','整数×小数・100分の1の位・0の処理・面積と体積・計算のきまり'], ddiv:['小数のわり算','わり切れる問題'], dwari:['小数のわり算（いろいろ）','整数÷小数・100分の1の位・わり進み・概数・あまり・□'], tak:['正多角形','まわりの長さ・中心の角・1つの角'], wari:['割合','小数・百分率・歩合、何％引き'], wari2:['割合（2）','何倍・1より大きい割合・何％引きか・何倍にあたるか・続けて引く'], en:['円周と直径','円周・直径・半径・半円のまわり・概数・タイヤ・何倍'], tani:['単位量あたり','1あたりの量・人口密度・ねだんの差'], graf:['割合のグラフ','帯グラフ・円グラフの読み方・かき方'], heikin:['平均','平均・0をふくむ平均・歩はば・くふうした平均'], men:['面積','三角形・平行四辺形・台形・ひし形'], godo:['合同な図形','対応する辺と角・三角形と四角形の角・多角形の角の和'], tai:['体積','直方体・立方体・組み合わせた形・容積・cm³とm³とL'], fbun:['分数とわり算・小数','商を分数で・分数と小数・整数・分数倍'], haya:['速さ','速さ・道のり・時間、時速・分速・秒速のなおし方'], kawa:['変わり方','○と△の式・表・比例'], kaku:['角柱と円柱','面・辺・頂点の数、展開図の長方形の長さ'], tenkai:['展開図をかく','方眼の点をタップして直方体・三角柱・円柱の展開図'], sho10:['整数と小数','10倍・100倍・1/10・1/100、0.01の何こ分、カード'], hirei:['比例','表の空らん・比例しているか・式・比例を使って'], bai:['倍数と公倍数','偶数と奇数・倍数・最小公倍数・バスの時刻・正方形'], yakusu:['約数と公約数','約数・最大公約数・正方形に切る・分ける'], bun:['文章題','答えは数字で入れる'], setsu:['説明する問題','答えを文で書く・おうちの人が採点']};
 const MKEYS = Object.keys(MK);
 const DEF_MATH = {kinds:['yaku','tsu','fadd','fsub','dmul','dkake','ddiv','dwari','tak','wari','wari2','en','tani','graf','heikin','men','godo','tai','fbun','kaku','tenkai','haya','kawa','sho10','hirei','bai','yakusu','bun','setsu'], n:5};
 /* 後から足した種類。保存した設定がその種類を知らない（known に無い）ときは、出す種類に入れる */
@@ -1941,7 +1942,13 @@ const weekRow = () => S.settings.weeks || {id:'weeks', w:{}};
 const weekPick = mon => { const l = (weekRow().w || {})[mon]; return Array.isArray(l) ? l.filter(u => MU_BY[u] || MU_X.some(x => x[0] === u)) : []; };
 const weekKinds = mon => { const ks = []; weekPick(mon).forEach(u => (MU_BY[u] ? MU_BY[u][2] : [u]).forEach(k => { if (MK[k] && !ks.includes(k)) ks.push(k); })); return ks; };
 const muName = u => MU_BY[u] ? MU_BY[u][1] : (MU_X.find(x => x[0] === u) || ['', ''])[1];
-const mathSet = d => { const b = mathMain(), mon = monOf(d || today()), ks = weekKinds(mon); return ks.length ? {kinds: ks, n: b.n, week: mon} : b; };
+/* まちがえた所の重点練習（tsuika.json の "focus"）：from〜to の日は、毎日の算数を決めた形の問題だけにする（週ごとの単元・いつもの問題より先）。書き方は TSUIKA.md */
+let FOCUS = [];
+const focusOk = f => f && /^\d{4}-\d{2}-\d{2}$/.test(String(f.from || '')) && Array.isArray(f.p) && f.p.some(x => Array.isArray(x) && MK[x[0]]) && batchFor(f);
+const focusTo = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f.to || '')) ? f.to : f.from;
+const focusOn = d => FOCUS.find(f => focusOk(f) && d >= f.from && d <= focusTo(f)) || null;
+const focusIn = mon => FOCUS.find(f => focusOk(f) && f.from <= addDays(mon, 6) && focusTo(f) >= mon) || null;
+const mathSet = d => { const b = mathMain(), day0 = d || today(), f = focusOn(day0); if (f) { const ks = []; f.p.forEach(x => { if (Array.isArray(x) && MK[x[0]] && !ks.includes(x[0])) ks.push(x[0]); }); return {kinds: ks, n: Math.max(b.n || 5, [3, 5, 6, 8, 10].includes(+f.n) ? +f.n : 8), focus: f}; } const mon = monOf(day0), ks = weekKinds(mon); return ks.length ? {kinds: ks, n: b.n, week: mon} : b; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
 const lcm = (a, b) => a / gcd(a, b) * b;
@@ -2102,8 +2109,8 @@ const W2B = [[8, 12, 16, 20, 24, 40], [24, 28, 32, 36, 40], [20, 30, 40, 50, 60,
 const W2R = [250, 400, 500, 600, 750, 800, 1200, 1250, 1400, 1500, 1600, 1750, 1800, 2500, 3500]; // 倍 × 1000
 const W2C = [['ゴム', 'ゴムA', 'ゴムB', 'cm', 'のびた', 'よくのびる'], ['ねだん', 'パン', 'ケーキ', '円', '値上がりした', '大きく値上がりした']];
 const W2S = [['夏', '冬'], ['犬', 'ねこ'], ['算数', '体育'], ['赤', '青']];
-function genWari2() {
-  const k = 'wari2', t = ri(0, 12);
+function genWari2(ft) {
+  const k = 'wari2', t = Number.isInteger(ft) ? ft : ri(0, 12);
   if (t <= 2) { const c = ri(0, W2T.length - 1); let M, R; do { M = pick(W2B[c]); R = pick(W2R); } while (M * R % 1000 || (c === 1 && (R > 1500 || R <= 1000))); return {k, t, c, M, R}; }
   if (t === 3) {
     const s = ri(0, 1); let a0, a1, b0, b1;
@@ -2114,7 +2121,7 @@ function genWari2() {
     return {k, t, s, a0, a1, b0, b1};
   }
   if (t === 4) { let M, P; do { M = pick([20, 25, 40, 50, 60, 80]); P = pick([105, 110, 115, 120, 125, 130, 135, 140, 145, 150, 160]); } while (M * P % 100); return {k, t, s: ri(0, 1), M, P}; }
-  if (t === 5 || t === 6) { const w = ri(0, 9), u = ri(0, 9), c = t === 6 && Math.random() < 0.6 ? ri(1, 9) : 0; return w + u === 0 ? genWari2() : {k, t, w, u, c}; }
+  if (t === 5 || t === 6) { const w = ri(0, 9), u = ri(0, 9), c = t === 6 && Math.random() < 0.6 ? ri(1, 9) : 0; return w + u === 0 ? genWari2(ft) : {k, t, w, u, c}; }
   if (t === 7) {
     const s = ri(0, 1); let M, P;
     do { if (s === 0) { M = pick([800, 1000, 1200, 1500, 2000, 2400, 2500, 3000, 3500, 4000, 5000]); P = pick([5, 10, 15, 20, 25, 30, 40, 50]); } else { M = pick([200, 250, 300, 320, 400, 500, 600, 800]); P = pick([5, 10, 12, 15, 20, 25, 30, 40]); } } while (M * P % 100);
@@ -3634,7 +3641,8 @@ function yakusuHint(p) {
     'まず正方形の 1辺（最大公約数）を出して、たてと横に何まいずつならぶか考えよう。'][t];
   return [hLoc('sei', W[0], W[1]), H2];
 }
-function genMath(k) {
+function genMath(k, ft) {
+  const FT = Number.isInteger(ft) ? ft : null; // 重点練習のときは、問題の形（t）を決めて作る
   if (k === 'yaku') { const [n, d] = properFr(9), m = ri(2, 6); return {k, n: n * m, d: d * m}; }
   if (k === 'tsu') { const [a, b] = frPair(48); return {k, a, b}; }
   if (k === 'fadd') { const [a, b] = frPair(36); return {k, a, b}; }
@@ -3652,7 +3660,7 @@ function genMath(k) {
     return {k, t, s, avg};
   }
   if (k === 'tak') {
-    const t = ri(0, 5), N = ['三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+    const t = FT ?? ri(0, 5), N = ['三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
     if (t === 0) { const n = ri(5, 12), s = Math.random() < 0.5 ? ri(2, 12) * 10 : nz(11, 49); return {k, t, n, s}; }
     if (t === 1) { const n = ri(5, 12), s = Math.random() < 0.6 ? ri(2, 9) * 10 : ri(2, 9) * 10 + 5; return {k, t, n, s}; }
     if (t === 2) return {k, t, n: pick([3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24])};
@@ -3661,23 +3669,24 @@ function genMath(k) {
     return {k, t, r: ri(2, 9)};
   }
   if (k === 'wari') {
-    const t = ri(0, 9);
+    const t = FT ?? ri(0, 10);
     if (t <= 1) { const P10 = Math.random() < 0.6 ? ri(1, 150) * 10 : (() => { let x; do x = ri(1, 999); while (x % 10 === 0); return x; })(); return {k, t, P10}; }
     if (t <= 3) { let w, u, c; do { w = ri(0, 9); u = ri(0, 9); c = Math.random() < 0.5 ? ri(0, 9) : 0; } while (w === 0 && u === 0); return {k, t, w, u, c}; }
-    if (t === 4) { const M = pick([800, 1200, 1500, 1800, 2000, 2400, 3000]), P = pick([5, 10, 15, 20, 25, 30, 35, 40, 60, 75]); return M * P % 100 ? genMath('wari') : {k, t, M, P}; }
-    if (t === 5) { const M = pick([20, 25, 40, 50]), C = ri(1, M - 1); return C * 100 % M ? genMath('wari') : {k, t, M, C}; }
-    if (t === 6) { const M = pick([40, 50, 60, 80]), P = pick([80, 90, 110, 120, 125, 150]); return M * P % 100 ? genMath('wari') : {k, t, M, P}; }
-    if (t === 7) { const M = pick([250, 300, 400, 450, 500, 600]), P = pick([4, 6, 8, 10, 12, 20]); return M * P % 100 ? genMath('wari') : {k, t, M, P}; }
-    if (t === 8) { const M = pick([1200, 1600, 2000, 2400, 3000, 3500]), P = pick([10, 15, 20, 25, 30]); return M * P % 100 ? genMath('wari') : {k, t, M, P}; }
+    if (t === 4) { const M = pick([800, 1200, 1500, 1800, 2000, 2400, 3000]), P = pick([5, 10, 15, 20, 25, 30, 35, 40, 60, 75]); return M * P % 100 ? genMath('wari', FT) : {k, t, M, P}; }
+    if (t === 5) { const M = pick([20, 25, 40, 50]), C = ri(1, M - 1); return C * 100 % M ? genMath('wari', FT) : {k, t, M, C}; }
+    if (t === 6) { const M = pick([40, 50, 60, 80]), P = pick([80, 90, 110, 120, 125, 150]); return M * P % 100 ? genMath('wari', FT) : {k, t, M, P}; }
+    if (t === 7) { const M = pick([250, 300, 400, 450, 500, 600]), P = pick([4, 6, 8, 10, 12, 20]); return M * P % 100 ? genMath('wari', FT) : {k, t, M, P}; }
+    if (t === 8) { const M = pick([1200, 1600, 2000, 2400, 3000, 3500]), P = pick([10, 15, 20, 25, 30]); return M * P % 100 ? genMath('wari', FT) : {k, t, M, P}; }
+    if (t === 10) { let M, P; do { M = pick([80, 120, 160, 200, 240, 300, 400, 500]); P = pick([40, 60, 65, 70, 75, 80, 85]); } while (M * P % 100); return {k, t, M, P}; }
     return {k, t, M: ri(8, 30) * 100, x: ri(1, 5)};
   }
-  if (k === 'en') return {k, t: ri(0, 5), d: ri(2, 20)};
+  if (k === 'en') return genEn(FT);
   if (k === 'graf') return genGraf();
   if (k === 'men') return genMen();
   if (k === 'godo') return genGodo();
   if (k === 'tai') return genTai();
   if (k === 'heikin') return genHeikin();
-  if (k === 'wari2') return genWari2();
+  if (k === 'wari2') return genWari2(FT);
   if (k === 'dkake') return genDkake();
   if (k === 'dwari') return genDwari();
   if (k === 'fbun') return genFbun();
@@ -3703,7 +3712,7 @@ function genMath(k) {
   }
   if (k === 'setsu') {
     const xs = mathSet().kinds, ts = [0, 1, 2, 3, 4, 5].concat(xs.includes('tak') ? [6, 7] : [], xs.includes('wari') ? [8] : [], xs.includes('en') ? [9] : []);
-    const t = pick(ts);
+    const t = FT ?? pick(ts);
     if (t === 6) return {k, t, g: pick([7, 11, 13, 14, 16, 25, 35, 50, 70, 80])};
     if (t === 7) return {k, t};
     if (t === 8) { let a, b; do { a = [ri(12, 25), 0]; a[1] = ri(Math.ceil(a[0] / 2), a[0] - 1); b = [pick([20, 25, 40, 50]), 0]; b[1] = ri(Math.ceil(b[0] / 2), b[0] - 1); } while (a[1] * b[0] === b[1] * a[0] || a[0] === b[0]); return {k, t, a, b}; }
@@ -3743,9 +3752,11 @@ function mathAns(p) {
     if (t === 6) return {f:'dec', v: p.M * 1000, unit:'人'};
     if (t === 7) return {f:'dec', v: p.M * (100 + p.P) * 10, unit:'人'};
     if (t === 8) return {f:'dec', v: p.M * (100 - p.P) * 10, unit:'円'};
+    if (t === 10) return {f:'dec', v: p.M * 1000, unit:'L'};
     return {f:'dec', v: p.M * 1000, unit:'円'};
   }
   if (k === 'en') {
+    if (p.t >= 6) return enXAns(p);
     const d = p.d;
     return [{f:'dec', v: d * 3140, unit:'cm'}, {f:'dec', v: d * 6280, unit:'cm'}, {f:'dec', v: d * 1000, unit:'cm'}, {f:'dec', v: d * 1000, unit:'cm'}, {f:'dec', v: d * 2570, unit:'cm'}, {f:'dec', v: d * 3140, unit:'cm'}][p.t];
   }
@@ -3781,6 +3792,42 @@ function mathAns(p) {
   if (k === 'ddiv') return {f:'dec', v: p.q * 100};
   if (k === 'bun') { if (p.t === 0) return {f:'dec', v: p.x * p.y * 10, unit:'kg'}; if (p.t === 1) return {f:'dec', v: p.n * 1000, unit:'本'}; return {f:'dec', v: p.avg * 1000, unit:'点'}; }
   return {f:'hand'};
+}
+/* ---------- 円周と直径（解説プリント7）：0〜5 は前から。6 概数で直径・7 タイヤ・8 円周のちがい・9 何倍（12/21 まちがえた所の重点で追加） ---------- */
+function genEn(ft) {
+  const k = 'en', t = Number.isInteger(ft) ? ft : ri(0, 9);
+  if (t <= 5) return {k, t, d: ri(2, 20)};
+  if (t === 6) { const s = Math.random() < 0.65 ? 0 : 1; let c; do c = s ? ri(35, 300) : ri(5, 60); while (c * 100 % 314 === 0); return {k, t, s, c}; }
+  if (t === 7) { const s = Math.random() < 0.5 ? 0 : 1; return {k, t, s, d: s ? pick([20, 25, 30, 35]) : pick([40, 50, 55, 60, 65, 70]), n: ri(3, 20), w: ri(0, 1)}; }
+  if (t === 8) { const s = Math.random() < 0.5 ? 0 : 1; let x, y; do { x = ri(2, 15); y = ri(3, 20); } while (y <= x); return {k, t, s, x, y}; }
+  const m = ri(2, 6), d2 = ri(2, 8); return {k, t, m, d2};
+}
+const enRound = p => p.s ? Math.floor((2 * p.c * 100 + 314) / 628) : Math.floor((2 * p.c * 1000 + 314) / 628); // 四捨五入（整数か 1/10 の位）
+function enXAns(p) {
+  if (p.t === 6) return {f:'dec', v: p.s ? enRound(p) * 1000 : enRound(p) * 100, pre:'約', unit:'cm'};
+  if (p.t === 7) return {f:'dec', v: p.d * (p.s ? 2 : 1) * p.n * 3140, unit:'cm'};
+  if (p.t === 8) return {f:'dec', v: (p.y - p.x) * (p.s ? 2 : 1) * 3140, unit:'cm'};
+  return {f:'dec', v: p.m * 1000, unit:'倍'};
+}
+function enXQ(p) {
+  const r = '円周率は 3.14 とします。';
+  if (p.t === 6) return `円周の長さが ${p.c}cm の円の、直径は約何cmですか。円周率は 3.14 とし、${p.s ? '上から2けたの概数' : frH(1, 10) + 'の位までの概数'}で答えましょう。`;
+  if (p.t === 7) return `${p.s ? '半径' : '直径'} ${p.d}cm の${p.w ? '自転車' : '一輪車'}のタイヤが ${p.n}回転すると、何cm 進みますか。${r}`;
+  if (p.t === 8) return `${p.s ? '半径' : '直径'} ${p.x}cm の円と、${p.s ? '半径' : '直径'} ${p.y}cm の円があります。円周の長さのちがいは何cmですか。${r}`;
+  return `円周が ${decS(p.m * p.d2 * 314, 2)}cm の円の直径は、円周が ${decS(p.d2 * 314, 2)}cm の円の直径の何倍ですか。${r}`;
+}
+function enXExpl(p) {
+  const A = enXAns(p), a = decS(A.v, 3);
+  if (p.t === 6) { const q = Math.floor(p.c * 100000 / 314); return `直径 ＝ 円周 ÷ 3.14。${p.c} ÷ 3.14 ＝ ${decS(q, 3)}… 。${p.s ? '上から3けためを四捨五入して' : frH(1, 100) + 'の位を四捨五入して'} 約 ${a}cm です。切りすてないで、四捨五入しよう。`; }
+  if (p.t === 7) { const D = p.d * (p.s ? 2 : 1), c = D * 314; return `タイヤが1回転すると、円周1つ分すすみます。${p.s ? `直径は ${p.d} × 2 ＝ ${D}cm。` : ''}円周は ${D} × 3.14 ＝ ${decS(c, 2)}cm。${p.n}回転で ${decS(c, 2)} × ${p.n} ＝ ${a}cm です。`; }
+  if (p.t === 8) { const f = p.s ? 2 : 1, A1 = p.x * f, B1 = p.y * f; return `${p.s ? `直径にすると ${A1}cm と ${B1}cm。` : ''}円周は ${B1} × 3.14 ＝ ${decS(B1 * 314, 2)}cm と ${A1} × 3.14 ＝ ${decS(A1 * 314, 2)}cm。ちがいは ${decS(B1 * 314, 2)} − ${decS(A1 * 314, 2)} ＝ ${a}cm です。（${B1 - A1} × 3.14 でも出せます）`; }
+  return `円周は直径に比例するので、円周が何倍かと直径が何倍かは同じです。${decS(p.m * p.d2 * 314, 2)} ÷ ${decS(p.d2 * 314, 2)} ＝ ${p.m}。直径を出すと ${p.m * p.d2}cm と ${p.d2}cm で、${p.m}倍です。`;
+}
+function enXHint(p) {
+  if (p.t === 6) return [hLoc('en', 2, 'ポイント4と7'), `${p.c} ÷ 3.14 を ${p.s ? '上から3けため' : frH(1, 100) + 'の位'}まで計算して、四捨五入しよう。`];
+  if (p.t === 7) return [hLoc('en', 1, p.s ? '例題2' : '例題1'), `タイヤが1回転すると、円周1つ分すすむよ。${p.s ? '半径が書いてあるから、まず 2 倍して直径にしよう。' : ''}`];
+  if (p.t === 8) return [hLoc('en', 1, p.s ? '例題2' : '例題1'), `2つの円の円周をそれぞれ出して、大きいほう − 小さいほう。${p.s ? '半径だから、まず 2 倍して直径にしてね。' : ''}`];
+  return [hLoc('en', 2, 'ポイント6'), 'それぞれの直径を 円周 ÷ 3.14 で出してくらべてもいいし、円周どうしをわってもいいよ。'];
 }
 const LONGQ = p => ['bun', 'setsu', 'custom', 'tak', 'wari', 'wari2', 'en', 'tani', 'graf', 'heikin', 'men', 'godo', 'kaku', 'tenkai', 'haya', 'kawa', 'tai', 'hirei', 'bai', 'yakusu'].includes(p.k) || (p.k === 'sho10' && p.t >= 2) || (p.k === 'dkake' && p.t >= 7) || (p.k === 'dwari' && p.t >= 5) || (p.k === 'fbun' && [1, 4, 5, 8, 9].includes(p.t));
 const mkName = it => it.kind === 'custom' ? '文で答える問題' : (MK[it.kind] || [''])[0];
@@ -3819,9 +3866,11 @@ function probH(p) {
     if (t === 6) return `バスに ${p.M * p.P / 100}人乗っています。これは定員の ${p.P}% にあたります。このバスの定員は何人ですか。`;
     if (t === 7) return `去年の子ども会の参加者は ${p.M}人でした。今年は去年より ${p.P}% 増えました。今年の参加者は何人ですか。`;
     if (t === 8) return `${p.M}円のシャツを ${p.P}% 引きで買いました。代金は何円ですか。`;
+    if (t === 10) return `水そうの ${p.P}% まで水を入れたら、水の量は ${p.M * p.P / 100}L になりました。この水そうには、全部で何L 入りますか。`;
     return `マンガを ${p.x}割引きのねだんで買ったら、代金は ${p.M * (10 - p.x) / 10}円でした。もとのねだんは何円ですか。`;
   }
   if (k === 'en') {
+    if (p.t >= 6) return enXQ(p);
     const d = p.d;
     return [`直径が ${d}cm の円の、円周の長さは何cmですか。円周率は 3.14 とします。`,
       `半径が ${d}cm の円の、円周の長さは何cmですか。円周率は 3.14 とします。`,
@@ -3917,6 +3966,7 @@ function explH(p) {
     if (t === 6) return `もとにする量 ＝ くらべる量 ÷ 割合。${p.M * p.P / 100} ÷ ${decS(p.P * 10, 3)} です。`;
     if (t === 7) return `${p.P}% 増えると、去年の ${100 + p.P}%。${p.M} × ${decS((100 + p.P) * 10, 3)} です。`;
     if (t === 8) return `${p.P}% 引きは、もとのねだんの ${100 - p.P}%。${p.M} × ${decS((100 - p.P) * 10, 3)} です。`;
+    if (t === 10) return `全部の量（もとにする量）がわからない問題。もとにする量 ＝ くらべる量 ÷ 割合。${p.M * p.P / 100} ÷ ${decS(p.P * 10, 3)} ＝ ${p.M} です。答えは ${p.M * p.P / 100}L より大きくなるはず。`;
     return `${p.x}割引きは、もとのねだんの ${10 - p.x}割（${decS((10 - p.x) * 100, 3)}）。${p.M * (10 - p.x) / 10} ÷ ${decS((10 - p.x) * 100, 3)} です。`;
   }
   if (k === 'tani') {
@@ -3947,7 +3997,7 @@ function explH(p) {
   if (k === 'tenkai') return tenkaiExpl(p);
   if (k === 'haya') return hyExpl(p);
   if (k === 'kawa') return kwExpl(p);
-  if (k === 'en') { const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
+  if (k === 'en') { if (p.t >= 6) return enXExpl(p); const d = p.d; return [`円周 ＝ 直径 × 3.14。${d} × 3.14 です。`, `円周 ＝ 直径 × 3.14。直径は ${d} × 2 ＝ ${d * 2}cm なので、${d * 2} × 3.14 です。`, `直径 ＝ 円周 ÷ 3.14。${decS(d * 314, 2)} ÷ 3.14 です。`, `直径 ＝ 円周 ÷ 3.14 で ${d * 2}cm。半径はその半分です。`, `半円のまわり ＝ 円周の半分 ＋ 直径。${d} × 3.14 ÷ 2 ＋ ${d} です。`, `円周は直径に比例します。ふえた直径 ${d}cm × 3.14 の分だけ長くなります。`][p.t]; }
   return '答えの例とくらべてみよう。○か×かは、おうちの人が見て決めます。';
 }
 /* ---------- ヒント：1回目は解説プリントの場所、2回目は考え方 ---------- */
@@ -3971,10 +4021,11 @@ function hintOf(p) {
     return [hLoc('tak', t <= 3 ? 1 : 2, ['例題1', '例題2', '例題3', '例題4', 'ポイント4と例題6', 'ポイント5と例題7'][t]),
       [`まわりの長さ ＝ 1辺 × 辺の数。${nm}の辺は ${p.n} 本だよ。`, `1辺 ＝ まわりの長さ ÷ 辺の数。${nm}の辺は ${p.n} 本だよ。`, `円の中心のまわりは 360°。それを ${p.n} こに等しく分けよう。`, `360° を ${360 / p.n}° ずつ区切ると、いくつに分かれるかな。`, `中心と頂点を結んでできる二等辺三角形を考えよう。中心の角は 360 ÷ ${p.n}。三角形の3つの角の和は 180° だよ。`, '正六角形の1辺は、円の半径と同じ長さになるよ。'][t]];
   }
-  if (k === 'wari') return [hLoc('wari', t <= 3 ? 1 : 2, ['例題1', '例題2', '例題3', '例題4', '例題6', '例題5', '例題7', '例題8', '例題9', '例題10'][t]),
+  if (k === 'wari') return [hLoc('wari', t <= 3 ? 1 : 2, ['例題1', '例題2', '例題3', '例題4', '例題6', '例題5', '例題7', '例題8', '例題9', '例題10', '例題7'][t]),
     ['小数を百分率にするには、100 をかける（小数点を右へ2けた）。', '百分率を小数にするには、100 でわる（小数点を左へ2けた）。', '1割 ＝ 0.1、1分 ＝ 0.01、1厘 ＝ 0.001。それぞれ小数にしてたそう。', '小数第一位が「割」、第二位が「分」、第三位が「厘」だよ。',
      `くらべる量 ＝ もとにする量 × 割合。${p.P}% を小数になおしてから かけよう。`, '割合 ＝ くらべる量 ÷ もとにする量。出た小数を百分率になおそう。', '定員（もとにする量）がわからない問題。もとにする量 ＝ くらべる量 ÷ 割合。',
-     `${p.P}% 増えると、去年の（100 ＋ ${p.P}）% になるよ。`, `${p.P}% 引きは、もとのねだんの（100 − ${p.P}）% になるよ。`, `${p.x}割引きのねだんは、もとのねだんの ${10 - p.x}割。もとのねだん ＝ 代金 ÷ 割合。`][t]];
+     `${p.P}% 増えると、去年の（100 ＋ ${p.P}）% になるよ。`, `${p.P}% 引きは、もとのねだんの（100 − ${p.P}）% になるよ。`, `${p.x}割引きのねだんは、もとのねだんの ${10 - p.x}割。もとのねだん ＝ 代金 ÷ 割合。`, `水そう全部の量（もとにする量）がわからない問題。もとにする量 ＝ くらべる量 ÷ 割合。${p.P}% を小数にしてからわろう。`][t]];
+  if (k === 'en' && t >= 6) return enXHint(p);
   if (k === 'en') return [hLoc('en', t <= 1 ? 1 : 2, '例題' + (t + 1)),
     ['円周 ＝ 直径 × 3.14 だよ。', '半径が書いてあるよ。まず 2 倍して直径にしよう。', '直径 ＝ 円周 ÷ 3.14 だよ。', 'まず 円周 ÷ 3.14 で直径を出そう。半径はその半分。', '半円のまわり ＝ 円周の半分 ＋ 直径（まっすぐなところ）。', '円周は直径に比例する。ふえた直径の分 × 3.14 だけ長くなるよ。'][t]];
   if (k === 'tani') {
@@ -4074,7 +4125,7 @@ function judge(p, v) {
   return ['empty'];
 }
 const MS = {rev: null, math: null};
-function newMS(k, mode, no) { const p = genMath(k); return {p, mode, no, vals: [], focus: mathAns(p).f === 'mix' ? 1 : 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
+function newMS(k, mode, no) { const p = Array.isArray(k) ? genMath(k[0], k[1]) : genMath(k); return {p, mode, no, vals: [], focus: mathAns(p).f === 'mix' ? 1 : 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function nFields(p) { return {fr: 2, tsu: 4, mix: 3, dec: 1, qr: 2, buai: 3, hand: 0, net: 0}[mathAns(p).f]; }
 function fieldsH(c) {
   const s = MS[c], A = mathAns(s.p), v = s.vals;
@@ -4134,7 +4185,8 @@ function mathDone(c, r) {
   if (r) Object.assign(extra, {res: s.vals.slice(), auto: r});
   if (strokes) Object.assign(extra, {sv: 3, strokes});
   const a = newAnswer(it, extra);
-  if (r) { if (s.mode === 'rev') put('items', advance(it, r === 'ok', today())); else if (r === 'ng') put('items', advance(it, false, today())); }
+  const lt = o => (r === 'ng' && s.p.k !== 'custom' && Number.isInteger(s.p.t) ? {...o, lt: s.p.t} : o); // まちがえた形を覚えて、出し直しで同じ形を出す
+  if (r) { if (s.mode === 'rev') put('items', lt(advance(it, r === 'ok', today()))); else if (r === 'ng') put('items', lt(advance(it, false, today()))); }
   else if (s.mode === 'rev') put('items', {...it, status: 'wait'});
   s.step = 'a'; s.ans = a.id;
   if (s.pad && s.pad.ro) s.pad.ro.disconnect();
@@ -4142,7 +4194,14 @@ function mathDone(c, r) {
 }
 const dailyDone = q => answers().filter(a => a.mode === 'daily' && (a.qd || a.d) === q);
 const extraDone = t => answers().filter(a => a.mode === 'extra' && a.d === t);
-function pickKind(i, set) {
+function pickKind(i, set, done) {
+  if (set.focus) { // 重点練習：重みつきでえらぶ。その日もう出した形は、ぜんぶ出るまでえらばない
+    const L = set.focus.p.filter(x => Array.isArray(x) && MK[x[0]]), used = new Set((done || []).map(a => a.p ? a.p.k + ':' + a.p.t : ''));
+    let c = L.filter(x => !used.has(x[0] + ':' + x[1])); if (!c.length) c = L;
+    const W = c.map(x => Math.max(1, +x[2] || 1)); let r = Math.random() * W.reduce((a, b) => a + b, 0);
+    for (let j = 0; j < c.length; j++) { r -= W[j]; if (r < 0) return Number.isInteger(c[j][1]) ? [c[j][0], c[j][1]] : c[j][0]; }
+    return c[0][0];
+  }
   const ks = set.kinds, basic = ks.filter(k => k !== 'bun' && k !== 'setsu'), j = i % set.n;
   if (j === set.n - 1 && ks.includes('setsu')) return 'setsu';
   if (j === set.n - 2 && ks.includes('bun')) return 'bun';
@@ -4159,7 +4218,7 @@ function renderMath(force) {
   if (act) { mode = 'daily'; qd = act; done = dailyDone(act); target = set.n; }
   else if (exd.length < ex) { mode = 'extra'; qd = t; done = exd; target = ex; }
   if (MS.math && (MS.math.day !== t || (MS.math.step === 'q' && (MS.math.mode !== mode || MS.math.qd !== qd)))) MS.math = null;
-  if (!MS.math && mode && done.length < target) { MS.math = newMS(pickKind(done.length, set), mode, done.length + 1); Object.assign(MS.math, {day: t, target, qd}); }
+  if (!MS.math && mode && done.length < target) { MS.math = newMS(pickKind(done.length, set, done), mode, done.length + 1); Object.assign(MS.math, {day: t, target, qd}); }
   const s = MS.math;
   const key = s ? 'm:' + s.seq + ':' + s.step : 'done:' + (lastQ || '') + ':' + exd.length + ':' + ex + ':' + (lastQ ? dailyDone(lastQ).length : 0) + ':' + answers().filter(a => resultOf(a)).length;
   if (!force && key === mathKey) return;
@@ -4170,7 +4229,7 @@ function renderMath(force) {
     box.innerHTML = `<div class="card done">${esc(msg)}<br><span class="hint">${dd.length ? `○ ${ok} / ${dd.length} 問${w ? '（おうちの人の採点待ち ' + w + '）' : ''}` : ''}</span><div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-act="mmore">${lastQ ? 'もう' : 'やりたい人は '}${set.n}問やる</button></div></div>`;
     return;
   }
-  const head = `<div class="row"><span class="tag">${esc(MK[s.p.k][0])}</span>${s.mode === 'daily' && s.qd !== t ? `<span class="tag g">${esc(jd(s.qd))}の分</span>` : s.mode === 'extra' ? '<span class="tag g">おまけ</span>' : ''}<span class="hint" style="margin:0">${s.no} / ${s.target} 問目</span></div>${set.week && s.mode !== 'rev' ? `<p class="hint" style="margin:4px 0 0">今週の単元：${weekPick(set.week).filter(u => MU_BY[u]).map(u => esc(muName(u))).join('・')}</p>` : ''}`;
+  const head = `<div class="row"><span class="tag">${esc(MK[s.p.k][0])}</span>${s.mode === 'daily' && s.qd !== t ? `<span class="tag g">${esc(jd(s.qd))}の分</span>` : s.mode === 'extra' ? '<span class="tag g">おまけ</span>' : ''}<span class="hint" style="margin:0">${s.no} / ${s.target} 問目</span></div>${set.focus && s.mode !== 'rev' ? `<p class="hint" style="margin:4px 0 0">まちがえたところの重点練習（${esc(set.focus.src || '')}）</p>` : ''}${set.week && s.mode !== 'rev' ? `<p class="hint" style="margin:4px 0 0">今週の単元：${weekPick(set.week).filter(u => MU_BY[u]).map(u => esc(muName(u))).join('・')}</p>` : ''}`;
   box.innerHTML = mathCardH('math', head);
   mountMath('math', box);
 }
@@ -4744,7 +4803,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-26" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版26（消した覚える漢字を入れ直し・漢字と英単語の一覧）</p>
+<p class="hint" id="ver" data-ver="20261220-27" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版27（まちがえたところの重点練習）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
