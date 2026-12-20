@@ -174,6 +174,8 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .ktab{flex:1 1 0;min-height:56px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:700 20px "Zen Maru Gothic",sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 .ktab small{font-size:13px;font-weight:400;color:var(--sub)}
 .ktab[aria-selected=true]{border-color:var(--red);background:var(--red);color:#fff}.ktab[aria-selected=true] small{color:#fff}
+.stabs{position:static;gap:6px;margin:6px 0 4px;border-bottom:none;padding:4px 0}.stabs .ktab{font-size:16px;min-height:46px;border-radius:12px}.stabs .ktab small{font-size:12px}
+.wlist .it .m small{font-size:13px}.wlist .wlq{max-width:340px}
 .otabs{gap:4px;margin:12px 0 4px}.otabs .ktab{font-size:17px;min-height:52px;padding:0 2px;border-radius:12px}.otabs .ktab small{font-size:12px;white-space:nowrap}
 #oya .chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}#oya .chip[aria-pressed=true]::before{content:'✓ '}
 .mgrp{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:4px 0;border-top:1px solid var(--line)}.mgrp>b{font-size:14px;color:var(--sub);flex:0 0 8.5em}.mgrp .chips{margin:6px 0;flex:1 1 14em}
@@ -336,6 +338,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
     <div id="mathlog"></div>
    </div>
    <div data-ot="k">
+    <div class="ktabs stabs" role="tablist" aria-label="国語の中のタブ"><button type="button" role="tab" class="ktab" data-act="osub" data-ot="k" data-os="p">予定・記録<small>追加・出し直し</small></button><button type="button" role="tab" class="ktab" data-act="osub" data-ot="k" data-os="l">漢字の一覧<small></small></button></div>
+    <div class="wlist" data-wl="k" hidden></div>
     <h2>国語で出す問題 <small>これからの予定</small></h2>
     <div id="kplan"></div>
     <h2>週末テスト（漢字） <small class="wtsub"></small></h2>
@@ -344,6 +348,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
     <div id="kglog"></div>
    </div>
    <div data-ot="e">
+    <div class="ktabs stabs" role="tablist" aria-label="英語の中のタブ"><button type="button" role="tab" class="ktab" data-act="osub" data-ot="e" data-os="p">予定・記録<small>追加・出し直し</small></button><button type="button" role="tab" class="ktab" data-act="osub" data-ot="e" data-os="l">英単語の一覧<small></small></button></div>
+    <div class="wlist" data-wl="e" hidden></div>
     <h2>英語で出す問題 <small>これからの予定</small></h2>
     <div id="eplan"></div>
     <h2>週末テスト（英単語） <small class="wtsub"></small></h2>
@@ -651,14 +657,16 @@ async function importTsuika() {
       const src = tStr(b.src, 40) || jd(t) + ' 追加';
       const list = tsuikaItems(b.items, b.type);
       const okS = /^\d{4}-\d{2}-\d{2}$/.test(String(b.start || ''));
-      let start = redo ? (okS && b.start > t ? b.start : t) : (okS && b.start > t ? b.start : nextWD(addDays(t, 1)));
+      // fill：消してしまったことばだけを作り直す（まだあることばはそのまま。答えの記録も日づけも変えない）。消した字は空いた日にまとまりの順で入るので、元の予定にもどる
+      const fill = b.fill === true;
+      let start = redo ? (okS && b.start > t ? b.start : t) : (okS && (b.start > t || (fill && how === 'learn')) ? (b.start > t ? b.start : t) : nextWD(addDays(t, 1)));
       start = nextWD(start);
       const per = [1, 2, 3, 4, 5].includes(+b.per) ? +b.per : 2;
       // 同じことばがもうあるときは、新しいまとまりで上書きする（本人の希望 12/20「重複するものは上書きで」）。id と答えの記録はそのまま、意味・読み・例文と出し方を新しくする。
       // 同じことばが2つ以上あるときは、答えの記録がいちばん多いものを上書きし、ほかは消す（答えの記録があるものは消さずに「覚えた」にする）。二重にしない。
       const nAns = id => answers().filter(a => a.item === id).length;
       const samesOf = x => items().filter(i => i.type === x.type && norm(i.a) === norm(x.a) && !String(i.id).startsWith('c-' + b.id + '-')).sort((p, q) => nAns(q.id) - nAns(p.id));
-      const rows = list.map(x => { const own = S.items['c-' + b.id + '-' + x.n], ss = own || x.type === 'm' ? [] : samesOf(x); return {x, own, dup: ss[0] || null, extra: ss.slice(1)}; });
+      const rows = list.map(x => { const own = S.items['c-' + b.id + '-' + x.n], ss = own || x.type === 'm' ? [] : samesOf(x); return fill && ss.length ? {x, own, keep: true, dup: null, extra: []} : {x, own, dup: ss[0] || null, extra: ss.slice(1)}; });
       const hasDup = rows.some(r => r.dup);
       // 覚える字の日を決め直すことば：上書きすることば＋（やり直しで重なりがあるときは）このまとまりのまだ手をつけていない覚える字。一覧の順をくずさないため。
       const replan = r => how === 'learn' && r.x.type !== 'm' && (r.dup || (redo && hasDup && r.own && r.own.status === 'learn' && !answers().some(a => a.item === r.own.id)));
@@ -667,6 +675,7 @@ async function importTsuika() {
       const writes = [];
       for (const r of rows) {
         const {x} = r, id = 'c-' + b.id + '-' + x.n;
+        if (r.keep) continue; // fill：まだあることばはさわらない
         if (redo && !r.dup && !(hasDup && replan(r))) continue; // やり直しでは、重なっていたことばと、その順番を合わせるための日づけだけを直す
         if (r.own && !r.dup) {
           if (replan(r)) { const n = {...r.own, learnOn:learnDay(x.type)}; if (n.learnOn !== r.own.learnOn) { S.items[n.id] = n; writes.push(rput('items', n)); changed++; } }
@@ -1613,7 +1622,7 @@ const OT_TY = {m: ['m'], k: ['k', 'w'], e: ['e']};
 const otHas = i => !OT_TY[OT] || OT_TY[OT].includes(i.type);
 function setOTab(v) {
   if (!['t', 'm', 'k', 'e', 's'].includes(v)) return;
-  if (v !== OT) { sel.clear(); armed = ''; }
+  if (v !== OT) { sel.clear(); armed = ''; delMode = ''; }
   OT = v; try { localStorage.setItem('jishu-otab', v); } catch (e) {}
 }
 function renderOTabs() {
@@ -1689,10 +1698,73 @@ ${c.length ? `<p class="hint" style="margin:4px 0 0">繰り越し（前の週の
     if (box) box.innerHTML = `<div class="card"><p style="margin-top:0"><b>英単語（覚える字）</b>　書いて覚えて、発音も練習します</p>${learnH('e')}</div>`;
   }
 }
+/* ---------- 国語・英語のタブの中のタブ（予定・記録／字の一覧）2026-12-20 版26 ----------
+ 本人の希望「漢字も英単語もタブの中にさらにタブを作って、それだけの一覧を表示するように」。
+ 一覧は、いま使っている人の漢字（type k）・英単語（type e）をぜんぶ出す（状態で しぼる・字や読みで探す）。
+ 消すのは「まちがえて入れたことばを消す」を押したときだけボタンが出て、押すと確認が出る（うっかり消さないように）。 */
+let OS = (() => { try { const v = JSON.parse(localStorage.getItem('jishu-osub') || '{}') || {}; return {k: v.k === 'l' ? 'l' : 'p', e: v.e === 'l' ? 'l' : 'p'}; } catch (e) { return {k: 'p', e: 'p'}; } })();
+const WL = {k: {f: 'all', q: ''}, e: {f: 'all', q: ''}};
+let delMode = '';
+const WL_F = [['all', 'ぜんぶ'], ['learn', '覚える予定'], ['active', '出し直し中'], ['done', '覚えた'], ['cand', '候補']];
+const wlCat = i => i.status === 'learn' ? 'learn' : i.status === 'active' || i.status === 'wait' ? 'active' : i.status === 'done' ? 'done' : 'cand';
+function setOSub(ot, v) {
+  if (!['k', 'e'].includes(ot)) return;
+  OS[ot] = v === 'l' ? 'l' : 'p'; delMode = '';
+  try { localStorage.setItem('jishu-osub', JSON.stringify(OS)); } catch (e) {}
+}
+function renderOSub() {
+  ['k', 'e'].forEach(ot => {
+    const host = document.querySelector(`#oya > [data-ot="${ot}"]`); if (!host) return;
+    const s = OS[ot];
+    host.querySelectorAll('[data-os]').forEach(b => b.setAttribute('aria-selected', b.dataset.os === s));
+    [...host.children].forEach(c => {
+      if (c.classList.contains('stabs')) return;
+      if (c.classList.contains('wlist')) c.hidden = s !== 'l';
+      else if (c.id === 'oyawords') { if (ot === OT) c.hidden = s === 'l'; }
+      else c.hidden = s === 'l';
+    });
+    const sm = host.querySelector('[data-os="l"] small'); if (sm) sm.textContent = items().filter(i => i.type === ot).length + ' こ';
+    if (ot === OT && s === 'l') renderWList(ot);
+  });
+}
+function wlStat(i) {
+  if (i.status === 'learn') return ['', '覚える日 ' + jd(lday(i)) + (tries(i.id).length ? '（' + tries(i.id).length + '回書いた）' : '')];
+  if (i.status === 'wait') return ['', '採点待ち'];
+  if (i.status === 'active') return ['', '出し直し　つぎ ' + jd(dueShow(i.due))];
+  if (i.status === 'done') return ['g', '覚えた'];
+  return ['g', '候補'];
+}
+function renderWList(ty) {
+  const box = document.querySelector(`.wlist[data-wl="${ty}"]`); if (!box) return;
+  const nm = ty === 'e' ? '英単語' : '漢字';
+  if (!box.dataset.built) {
+    box.innerHTML = `<div class="card"><label for="wlq-${ty}" style="margin-top:0">${nm}を探す</label><input type="search" class="wlq" id="wlq-${ty}" data-wlq="${ty}" placeholder="${ty === 'e' ? '例：family、家族' : '例：囲む、かこむ'}" autocomplete="off">
+<div class="chips wlf" style="margin-top:10px"></div><p class="hint wlsum"></p><div class="row wldelbox"></div></div><div class="list wlrows"></div>`;
+    box.dataset.built = '1';
+  }
+  const st = WL[ty], all = items().filter(i => i.type === ty), cnt = {all: all.length};
+  all.forEach(i => { const c = wlCat(i); cnt[c] = (cnt[c] || 0) + 1; });
+  const q = norm(st.q), ord = {learn: 0, active: 1, cand: 2, done: 3};
+  const key = i => (i.status === 'learn' ? lday(i) : i.status === 'active' ? dueShow(i.due) : '') || '9';
+  const list = all.filter(i => (st.f === 'all' || wlCat(i) === st.f) && (!q || [i.a, i.r, i.s].some(v => norm(v).includes(q))))
+    .sort((a, b) => ord[wlCat(a)] - ord[wlCat(b)] || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) || String(a.id).localeCompare(String(b.id), undefined, {numeric: true}));
+  box.querySelector('.wlf').innerHTML = WL_F.map(([f, n]) => `<button class="chip" type="button" style="font-size:16px" data-act="wlf" data-ty="${ty}" data-f="${f}" aria-pressed="${st.f === f}">${n} ${cnt[f] || 0}</button>`).join('');
+  box.querySelector('.wlsum').textContent = `${nm}はぜんぶで ${all.length} こ。${list.length === all.length ? '' : list.length + ' こを出しています。'}記録はおうちのスプレッドシート（人ごと）に入っています。`;
+  const on = delMode === ty;
+  box.querySelector('.wldelbox').innerHTML = `<button class="btn${on ? ' red' : ''}" type="button" data-act="wldel" data-ty="${ty}">${on ? '消すのをやめる' : 'まちがえて入れたことばを消す'}</button>${on ? '<span class="hint">消すと元にもどせません。押すと確認が出ます。</span>' : ''}`;
+  box.querySelector('.wlrows').innerHTML = list.length ? list.map(i => { const [c, l] = wlStat(i); return `<div class="it"><span class="w ${ty === 'e' ? 'en' : ''}">${esc(i.a)}</span><span class="m">${esc(i.r)}${i.s ? `<br><small>${esc(i.s)}</small>` : ''}</span><span class="tag ${c}" style="font-size:12px">${esc(l)}</span>${on ? `<button class="btn red" type="button" style="min-height:40px;padding:4px 12px" data-act="wdel" data-id="${esc(i.id)}">消す</button>` : ''}</div>`; }).join('') : `<p class="hint">${q || st.f !== 'all' ? '見つかりません。' : 'まだありません。'}</p>`;
+}
+function delAsk(id) {
+  const it = S.items[id]; if (!it) return false;
+  const n = answers().filter(a => a.item === id).length, w = it.type === 'e' ? '単語' : it.type === 'm' ? '問題' : '字';
+  if (!confirm(`「${it.type === 'm' ? String(it.q || it.a).slice(0, 30) : it.a}」を消しますか？\n${n ? `答えの記録（${n} こ）は残りますが、` : ''}この${w}はもう出なくなります。元にはもどせません。`)) return false;
+  del('items', id); toast('消しました'); return true;
+}
+document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.wlq) { WL[t.dataset.wlq].q = t.value; renderWList(t.dataset.wlq); } });
 function renderOya() {
   renderLock();
   if (!unlocked) return;
-  renderOTabs(); renderPlans();
+  renderOTabs(); renderOSub(); renderPlans();
   renderUsers(); $('#connlink').textContent = multiUser() ? uName(meU()) + '用のリンクをコピー' : 'お子さん用のリンクをコピー';
   $('#synced').textContent = API ? (loadedAt ? '読みこみ：' + loadedAt.getHours() + ':' + pad2(loadedAt.getMinutes()) : '') : 'おためし版';
   const W = waiting();
@@ -1759,7 +1831,7 @@ function renderOya() {
   $('#weak').innerHTML = weak.length ? `<div class="list">${weak.map(([id, n]) => `<div class="it"><span class="w ${S.items[id].type === 'e' ? 'en' : ''}">${esc(S.items[id].a)}</span><span class="m">× ${n} 回</span></div>`).join('')}</div>` : '<p class="hint">まだありません。</p>';
 
   const act = items().filter(i => otHas(i) && (i.status === 'active' || i.status === 'wait' || i.status === 'learn')).sort((a, b) => (a.due || a.learnOn || '9') < (b.due || b.learnOn || '9') ? -1 : 1);
-  $('#active').innerHTML = act.length ? act.map(i => `<div class="it"><span class="w ${i.type === 'e' ? 'en' : ''}">${esc(i.a)}</span><span class="m">${esc(i.r)}</span><span class="dots">${[0, 1, 2].map(k => `<i class="${k < (i.stage || 0) ? 'on' : ''}"></i>`).join('')}</span><span class="m" style="flex:none">${i.status === 'learn' ? '覚える日 ' + esc(jd(lday(i))) + (tries(i.id).length ? '（' + tries(i.id).length + '回書いた）' : '') : i.status === 'wait' ? '採点待ち' : 'つぎ ' + esc(jd(dueShow(i.due)))}</span><button class="btn red" style="min-height:40px;padding:4px 12px" data-act="del" data-id="${esc(i.id)}">${armed === i.id ? 'もう一度押すと消す' : '消す'}</button></div>`).join('') : `<p class="hint">${OT === 'm' ? '出し直し中の問題はありません。' : OT === 'e' ? '覚える英単語も、出し直し中の英単語もありません。' : '覚える漢字も、出し直し中のことばもありません。'}</p>`;
+  $('#active').innerHTML = act.length ? act.map(i => `<div class="it"><span class="w ${i.type === 'e' ? 'en' : ''}">${esc(i.a)}</span><span class="m">${esc(i.r)}</span><span class="dots">${[0, 1, 2].map(k => `<i class="${k < (i.stage || 0) ? 'on' : ''}"></i>`).join('')}</span><span class="m" style="flex:none">${i.status === 'learn' ? '覚える日 ' + esc(jd(lday(i))) + (tries(i.id).length ? '（' + tries(i.id).length + '回書いた）' : '') : i.status === 'wait' ? '採点待ち' : 'つぎ ' + esc(jd(dueShow(i.due)))}</span>${delMode === OT ? `<button class="btn red" style="min-height:40px;padding:4px 12px" data-act="del" data-id="${esc(i.id)}">消す</button>` : ''}</div>`).join('') + `<div class="row"><button class="btn${delMode === OT ? ' red' : ''}" type="button" data-act="wldel" data-ty="${OT}">${delMode === OT ? '消すのをやめる' : 'まちがえて入れたことばを消す'}</button>${delMode === OT ? '<span class="hint">消すと元にもどせません。押すと確認が出ます。</span>' : ''}</div>` : `<p class="hint">${OT === 'm' ? '出し直し中の問題はありません。' : OT === 'e' ? '覚える英単語も、出し直し中の英単語もありません。' : '覚える漢字も、出し直し中のことばもありません。'}</p>`;
 
   const cands = items().filter(i => i.status === 'cand' && otHas(i));
   const groups = {};
@@ -4541,11 +4613,10 @@ document.addEventListener('click', async e => {
     toast(ok ? '○にしました' : a.mode === 'learn' ? '×にしました。つぎの日から出し直しに入ります' : a.mode === 'wk' ? (a.wk >= WK_RULE ? '×にしました。つぎの週のテストに繰り越します（月曜から出し直しにも入ります）' : '×にしました。つぎの月曜から出し直しに入ります') : '×にしました。あしたまた出ます'); render();
   } else if (act === 'stamp') {
     const d = {...day(today())}; d.stamp = !d.stamp; put('days', d); render();
-  } else if (act === 'del') {
-    const id = b.dataset.id;
-    if (armed !== id) { armed = id; clearTimeout(armT); armT = setTimeout(() => { armed = ''; render(); }, 4000); render(); return; }
-    armed = ''; del('items', id); toast('消しました'); render();
-  } else if (act === 'sel') { const id = b.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
+  } else if (act === 'del' || act === 'wdel') { if (delAsk(b.dataset.id)) render(); }
+  else if (act === 'wldel') { const ty = b.dataset.ty; delMode = delMode === ty ? '' : ty; render(); }
+  else if (act === 'osub') { setOSub(b.dataset.ot, b.dataset.os); render(); }
+  else if (act === 'wlf') { const ty = b.dataset.ty; if (WL[ty]) { WL[ty].f = b.dataset.f; renderWList(ty); } } else if (act === 'sel') { const id = b.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
   else if (act === 'activate') {
     const t = today();
     sel.forEach(id => { const it = S.items[id]; if (it) put('items', {...it, status:'active', stage:0, due:addDays(t, 1), added:t}); });
@@ -4673,7 +4744,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261220-25" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版25（おうちの人の画面を教科ごとのタブに）</p>
+<p class="hint" id="ver" data-ver="20261220-26" style="text-align:center;opacity:.6;margin:16px 0">12月20日の版26（消した覚える漢字を入れ直し・漢字と英単語の一覧）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
