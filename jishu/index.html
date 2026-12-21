@@ -177,6 +177,7 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .stabs{position:static;gap:6px;margin:6px 0 4px;border-bottom:none;padding:4px 0}.stabs .ktab{font-size:16px;min-height:46px;border-radius:12px}.stabs .ktab small{font-size:12px}
 .wlist .it .m small{font-size:13px}.wlist .wlq{max-width:340px}
 .otabs{gap:4px;margin:12px 0 4px}.otabs .ktab{font-size:17px;min-height:52px;padding:0 2px;border-radius:12px}.otabs .ktab small{font-size:12px;white-space:nowrap}
+#oya .lwbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 14px;min-width:120px}#oya .lwdemo{width:96px;height:64px;display:block}
 #oya .chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}#oya .chip[aria-pressed=true]::before{content:'✓ '}
 .mgrp{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:4px 0;border-top:1px solid var(--line)}.mgrp>b{font-size:14px;color:var(--sub);flex:0 0 8.5em}.mgrp .chips{margin:6px 0;flex:1 1 14em}
 .chip{min-height:44px;padding:6px 14px;border-radius:99px;border:2px solid var(--line);background:var(--bg);font:600 20px "Klee One",serif;cursor:pointer}
@@ -390,6 +391,14 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
      <label for="setprints" style="margin-top:0">毎日のプリント（1行に1つ）</label>
      <textarea id="setprints" rows="3"></textarea>
      <div class="row" style="margin-top:10px"><button class="btn main" id="saveprints">保存する</button></div>
+    </div>
+    <h2>書く線の太さ <small>この端末だけの設定</small></h2>
+    <div class="card">
+     <p class="hint" style="margin-top:0">指で書くときの線の太さです。細めは、ふつうの速さで細い線になり、ゆっくり止めたところだけ少し太くなります。これから書く線に使います（前に書いた字の見え方はそのままです）。</p>
+     <div class="row lwrow">
+      <button type="button" class="chip lwbtn" data-act="lw" data-v="t" aria-pressed="false"><canvas class="lwdemo" data-v="t"></canvas>細め</button>
+      <button type="button" class="chip lwbtn" data-act="lw" data-v="n" aria-pressed="false"><canvas class="lwdemo" data-v="n"></canvas>ふつう</button>
+     </div>
     </div>
     <h2>使う人 <small>姉妹・おためし（おうちの人）を分けて使う</small></h2>
     <div id="users"></div>
@@ -838,6 +847,26 @@ const resultOf = a => a.grade || a.auto || '';
 /* ---------- 手書き ---------- */
 function inkColor() { return getComputedStyle(document.body).color || '#1b2440'; }
 const LW = {big:0.025, bigWide:0.05, pad:0.04, padWide:0.05, mini:0.045, miniWide:0.05, rule:0.024, memo:0.014};
+/* 書く線の太さ（この端末だけ、localStorage 'jishu-lw'）。't'＝細め（はじめの値）、'n'＝ふつう（版35までと同じ）。
+ 指で書くと、点ごとの太さ w（20〜100、60で基本の太さ）を速さから決めて [x,y,w] で記録する。表示は記録した w を使うので、
+ この設定は「これから書く線」だけに効き、前に書いた字の見え方は変わらない。 */
+const LWSET = {
+  n: {s: 70, f: v => Math.max(20, Math.min(100, 75 - v * 25)), stop: 100, pen: 1},
+  t: {s: 42, f: v => v < 0.06 ? 48 : Math.max(24, Math.min(50, 42 - Math.min(v, 1.6) * 10)), stop: 58, pen: 0.7}
+};
+let LWK = (() => { try { const v = localStorage.getItem('jishu-lw'); return v === 'n' || v === 't' ? v : 't'; } catch (e) { return 't'; } })();
+function setLW(v) { if (!LWSET[v]) return; LWK = v; try { localStorage.setItem('jishu-lw', v); } catch (e) {} renderLW(); }
+function renderLW() {
+  document.querySelectorAll('[data-act="lw"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === LWK));
+  document.querySelectorAll('canvas.lwdemo').forEach(cv => drawStrokes(cv, lwDemo(cv.dataset.v), 0.16, 3));
+}
+// 設定の見本：ふつうの速さ（毎ミリ秒 0.5px）で「ノ」のような線を引き、最後にゆっくり止めたときの線
+function lwDemo(k) {
+  const c = LWSET[k], st = [], N = 14; let w = c.s;
+  for (let i = 0; i <= N; i++) { const t = i / N; if (i) w = Math.round(w * 0.6 + c.f(0.5) * 0.4); st.push(Math.round(130 + t * 740), Math.round(560 - Math.sin(t * 3.1) * 220), w); }
+  st.push(st[st.length - 3], st[st.length - 2], Math.max(w, c.stop));
+  return [st];
+}
 const lwOf = (kind, big) => kind === 'k' ? (big ? LW.big : LW.pad) : kind === 'w' ? LW.rule : kind === 'm' ? LW.memo : (big ? LW.bigWide : LW.padWide);
 // CSSの色（light-dark(...) を含む）を、キャンバスで使える色に直す
 function cssColor(name, fb) {
@@ -944,14 +973,14 @@ function closeBig() {
   const lwBig = () => lwOf(bigSt.kind, true);
   const redrawBig = () => drawStrokes(bigcv, bigSt.boxes[bigI], lwBig(), 3);
   const pt = e => { const r = bigcv.getBoundingClientRect(); return [Math.round(Math.min(1000, Math.max(0, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.min(1000, Math.max(0, (e.clientY - r.top) / r.height * 1000)))]; };
-  const penW = e => Math.round(22 + Math.min(1, e.pressure) * 80);
+  const penW = e => Math.round((22 + Math.min(1, e.pressure) * 80) * LWSET[LWK].pen);
   const isPen = e => e.pointerType === 'pen' && e.pressure > 0 && e.pressure !== 0.5;
   const drawNew = () => { if (!G || !curS) return; const n = curS.length / 3; segDraw(G, GW, GH, GB, curS, 3, drawn); drawn = n; };
   bigcv.addEventListener('pointerdown', e => {
     if (!bigSt) return; e.preventDefault(); try { bigcv.setPointerCapture(e.pointerId); } catch (x) {}
     [GW, GH] = fitCanvas(bigcv); G = prepCtx(bigcv); GB = Math.min(GW, GH) * lwBig();
     pxU = bigcv.getBoundingClientRect().width / 1000;
-    const [x, y] = pt(e); lastW = isPen(e) ? penW(e) : 70; lastT = e.timeStamp; lastV = 0; drawn = 0;
+    const [x, y] = pt(e); lastW = isPen(e) ? penW(e) : LWSET[LWK].s; lastT = e.timeStamp; lastV = 0; drawn = 0;
     curS = [x, y, lastW]; bigSt.boxes[bigI].push(curS); bigSt.order.push(bigI); drawNew();
   });
   bigcv.addEventListener('pointermove', e => {
@@ -961,7 +990,7 @@ function closeBig() {
       const [x, y] = pt(ev), lx = curS[curS.length - 3], ly = curS[curS.length - 2];
       const d = Math.hypot(x - lx, y - ly); if (d < 4) continue;
       const dt = Math.max(1, ev.timeStamp - lastT); lastV = d * pxU / dt; lastT = ev.timeStamp;
-      const target = isPen(ev) ? penW(ev) : Math.max(20, Math.min(100, 75 - lastV * 25));
+      const target = isPen(ev) ? penW(ev) : LWSET[LWK].f(lastV);
       lastW = Math.round(lastW * 0.6 + target * 0.4);
       curS.push(x, y, lastW);
     }
@@ -975,7 +1004,7 @@ function closeBig() {
       curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext * 0.6))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext * 0.6))), Math.round(lastW * 0.45));
       curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext))), 10);
     } else if (n >= 3 && e.timeStamp - lastT > 120 && !isPen(e)) {
-      curS.push(curS[n - 3], curS[n - 2], Math.max(lastW, 100));
+      curS.push(curS[n - 3], curS[n - 2], Math.max(lastW, LWSET[LWK].stop));
     }
     drawNew();
   });
@@ -1950,6 +1979,7 @@ function renderOya() {
   renderLock();
   if (!unlocked) return;
   renderOTabs(); renderOSub(); renderPlans();
+  if (OT === 's') renderLW();
   renderUsers(); $('#connlink').textContent = multiUser() ? uName(meU()) + '用のリンクをコピー' : 'お子さん用のリンクをコピー';
   $('#synced').textContent = API ? (loadedAt ? '読みこみ：' + loadedAt.getHours() + ':' + pad2(loadedAt.getMinutes()) : '') : 'おためし版';
   const W = waiting();
@@ -4779,6 +4809,7 @@ document.addEventListener('click', async e => {
   else if (act === 'mhint') { const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return; s.hint = Math.min(2, (s.hint || 0) + 1); const el = document.getElementById('hb-' + c); if (el) el.outerHTML = hintAreaH(c); }
   else if (act === 'pronrec' || act === 'pronagain') pronRec(b.dataset.id, b.dataset.ans || '');
   else if (act === 'ktab') { setTab(b.dataset.tab); render(); }
+  else if (act === 'lw') { setLW(b.dataset.v); toast(LWK === 't' ? '線を細めにしました' : '線をふつうの太さにしました'); }
   else if (act === 'otab') { const ch = b.dataset.ot !== OT; setOTab(b.dataset.ot); render(); if (ch) { const tb = document.querySelector('.otabs'); if (tb && tb.getBoundingClientRect().top < 0) tb.scrollIntoView(); } }
   else if (act === 'mall' || act === 'mnone') { document.querySelectorAll('#setmath [data-k]').forEach(x => x.setAttribute('aria-pressed', act === 'mall' ? 'true' : 'false')); mathDirty = true; }
   else if (act === 'pvh') { const id = b.dataset.id; if (PVH.has(id)) PVH.delete(id); else PVH.add(id); renderPvTab(); }
@@ -5019,7 +5050,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-35" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版35（覚える字や答えの画面で、書き順が入っていない字は、その場で読みこんで出すようにした）</p>
+<p class="hint" id="ver" data-ver="20261221-36" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版36（指で書く線を、ふつうの速さで細めになるようにした。おうちの人の画面の「設定」で、細め・ふつうを選べる）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
