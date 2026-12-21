@@ -875,7 +875,7 @@ function drawStrokes(cv, strokes, lw, sv) {
 }
 let bigSt = null, bigI = 0;
 const padCls = kind => (kind !== 'k' ? ' wide' : '') + (kind === 'm' ? ' memo' : kind === 'w' ? ' memo rule' : '');
-/* 漢字の手書き（kind 'k'）は、答えの字数のマスを最初から出さない（版36）。
+/* 漢字の手書き（kind 'k'）は、答えの字数のマスを最初から出さない（版37）。
    本人「囲むみたいな送りがながある場合、マスを予め2つにしておくと、送りがなを覚える練習にならない」→ 1マスから始めて、子どもが「＋」でマスを足す。
    送りがなのないことばも同じ形（マスの数が字数のヒントにならないように）。記録の strokes は子どもが作ったマスの数だけ並ぶ。英単語・算数はこれまでどおり。 */
 const PAD_MAX = 8;
@@ -2113,7 +2113,7 @@ function soCheck(ch, strokes, sv) {
   });
   return out;
 }
-/* 子どもが作ったマスの数（版36からマスは自分で足すので、答えの字数とちがうことがある）。記録のないときは答えの字数 */
+/* 子どもが作ったマスの数（版37からマスは自分で足すので、答えの字数とちがうことがある）。記録のないときは答えの字数 */
 const boxN = (a, word) => a && a.strokes && a.strokes.length ? a.strokes.length : [...word].length;
 const boxDiffH = (a, word) => a && a.strokes && a.strokes.length && a.strokes.length !== [...word].length ? `<p class="note" style="color:var(--red)">マスの数が答えとちがいます（書いたマス ${a.strokes.length}・答え ${[...word].length}字）</p>` : '';
 function soCompareH(word, a) {
@@ -5054,7 +5054,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-36" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版36（漢字の手書きは1マスから。マスは「＋」で自分で足す）</p>
+<p class="hint" id="ver" data-ver="20261221-37" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版37（漢字の手書きは1マスから。マスは「＋」で自分で足す）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
