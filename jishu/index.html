@@ -78,6 +78,10 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .big-mini .mini canvas{width:88px;height:88px}
 .big-mini .mini.wide canvas{width:220px;height:92px}
 .box .tap{position:absolute;left:6px;top:2px;font-size:13px;color:var(--sub);z-index:2}
+.padctl{display:flex;flex-direction:column;gap:6px;justify-content:center;flex:none}
+.padctl button{width:56px;min-height:48px;border:2px dashed var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);font:700 28px/1 system-ui,sans-serif;cursor:pointer}
+.padctl .addbox{min-height:72px;font-size:34px}
+.padctl button:disabled{opacity:.35}
 /* 覚える漢字の見本（版38）：なぞる字はマスのうしろにうすく、横に出す見本は書き順つき */
 .box:not(.wide),.bigbox:not(.wide){container-type:inline-size}
 .gd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 60px/1 "Klee One",serif;font-size:80cqi;color:var(--ink);opacity:.2;pointer-events:none;z-index:0;user-select:none}
@@ -187,6 +191,7 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .stabs{position:static;gap:6px;margin:6px 0 4px;border-bottom:none;padding:4px 0}.stabs .ktab{font-size:16px;min-height:46px;border-radius:12px}.stabs .ktab small{font-size:12px}
 .wlist .it .m small{font-size:13px}.wlist .wlq{max-width:340px}
 .otabs{gap:4px;margin:12px 0 4px}.otabs .ktab{font-size:17px;min-height:52px;padding:0 2px;border-radius:12px}.otabs .ktab small{font-size:12px;white-space:nowrap}
+#oya .lwbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 14px;min-width:120px}#oya .lwdemo{width:96px;height:64px;display:block}
 #oya .chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}#oya .chip[aria-pressed=true]::before{content:'✓ '}
 .mgrp{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:4px 0;border-top:1px solid var(--line)}.mgrp>b{font-size:14px;color:var(--sub);flex:0 0 8.5em}.mgrp .chips{margin:6px 0;flex:1 1 14em}
 .chip{min-height:44px;padding:6px 14px;border-radius:99px;border:2px solid var(--line);background:var(--bg);font:600 20px "Klee One",serif;cursor:pointer}
@@ -401,6 +406,14 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
      <textarea id="setprints" rows="3"></textarea>
      <div class="row" style="margin-top:10px"><button class="btn main" id="saveprints">保存する</button></div>
     </div>
+    <h2>書く線の太さ <small>この端末だけの設定</small></h2>
+    <div class="card">
+     <p class="hint" style="margin-top:0">指で書くときの線の太さです。細めは、ふつうの速さで細い線になり、ゆっくり止めたところだけ少し太くなります。これから書く線に使います（前に書いた字の見え方はそのままです）。</p>
+     <div class="row lwrow">
+      <button type="button" class="chip lwbtn" data-act="lw" data-v="t" aria-pressed="false"><canvas class="lwdemo" data-v="t"></canvas>細め</button>
+      <button type="button" class="chip lwbtn" data-act="lw" data-v="n" aria-pressed="false"><canvas class="lwdemo" data-v="n"></canvas>ふつう</button>
+     </div>
+    </div>
     <h2>使う人 <small>姉妹・おためし（おうちの人）を分けて使う</small></h2>
     <div id="users"></div>
     <h2>そのほか</h2>
@@ -426,7 +439,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <p class="q" id="bigq" style="margin:4px 0"></p>
   <p class="hint bighint">スマホを横向きにすると、もっと大きなマスで書けます。</p>
   <div id="bigscroll"><div class="bigbox" id="bigbox"><span class="gd" id="bigguide" hidden></span><canvas id="bigcv"></canvas></div></div>
-  <div class="row bigbtns" style="justify-content:center"><button class="btn" id="bigprev">前の字</button><button class="btn" id="bigundo">1画もどす</button><button class="btn" id="bigclr">この字を消す</button><button class="btn" id="bigpan" hidden>上下に動かす</button><button class="btn main big" id="bignext">つぎの字</button></div>
+  <div class="row bigbtns" style="justify-content:center"><button class="btn" id="bigprev">前の字</button><button class="btn" id="bigundo">1画もどす</button><button class="btn" id="bigclr">この字を消す</button><button class="btn" id="bigpan" hidden>上下に動かす</button><button class="btn" id="bigdel" hidden>このマスをなくす</button><button class="btn" id="bigadd" hidden>＋ マスを足す</button><button class="btn main big" id="bignext">つぎの字</button></div>
  </div>
 </div>
 <div id="toast" role="status"></div>
@@ -848,6 +861,26 @@ const resultOf = a => a.grade || a.auto || '';
 /* ---------- 手書き ---------- */
 function inkColor() { return getComputedStyle(document.body).color || '#1b2440'; }
 const LW = {big:0.025, bigWide:0.05, pad:0.04, padWide:0.05, mini:0.045, miniWide:0.05, rule:0.024, memo:0.014};
+/* 書く線の太さ（この端末だけ、localStorage 'jishu-lw'）。't'＝細め（はじめの値）、'n'＝ふつう（版35までと同じ）。
+ 指で書くと、点ごとの太さ w（20〜100、60で基本の太さ）を速さから決めて [x,y,w] で記録する。表示は記録した w を使うので、
+ この設定は「これから書く線」だけに効き、前に書いた字の見え方は変わらない。 */
+const LWSET = {
+  n: {s: 70, f: v => Math.max(20, Math.min(100, 75 - v * 25)), stop: 100, pen: 1},
+  t: {s: 42, f: v => v < 0.06 ? 48 : Math.max(24, Math.min(50, 42 - Math.min(v, 1.6) * 10)), stop: 58, pen: 0.7}
+};
+let LWK = (() => { try { const v = localStorage.getItem('jishu-lw'); return v === 'n' || v === 't' ? v : 't'; } catch (e) { return 't'; } })();
+function setLW(v) { if (!LWSET[v]) return; LWK = v; try { localStorage.setItem('jishu-lw', v); } catch (e) {} renderLW(); }
+function renderLW() {
+  document.querySelectorAll('[data-act="lw"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === LWK));
+  document.querySelectorAll('canvas.lwdemo').forEach(cv => drawStrokes(cv, lwDemo(cv.dataset.v), 0.16, 3));
+}
+// 設定の見本：ふつうの速さ（毎ミリ秒 0.5px）で「ノ」のような線を引き、最後にゆっくり止めたときの線
+function lwDemo(k) {
+  const c = LWSET[k], st = [], N = 14; let w = c.s;
+  for (let i = 0; i <= N; i++) { const t = i / N; if (i) w = Math.round(w * 0.6 + c.f(0.5) * 0.4); st.push(Math.round(130 + t * 740), Math.round(560 - Math.sin(t * 3.1) * 220), w); }
+  st.push(st[st.length - 3], st[st.length - 2], Math.max(w, c.stop));
+  return [st];
+}
 const lwOf = (kind, big) => kind === 'k' ? (big ? LW.big : LW.pad) : kind === 'w' ? LW.rule : kind === 'm' ? LW.memo : (big ? LW.bigWide : LW.padWide);
 // CSSの色（light-dark(...) を含む）を、キャンバスで使える色に直す
 function cssColor(name, fb) {
@@ -881,20 +914,44 @@ function drawStrokes(cv, strokes, lw, sv) {
 }
 let bigSt = null, bigI = 0;
 const padCls = kind => (kind !== 'k' ? ' wide' : '') + (kind === 'm' ? ' memo' : kind === 'w' ? ' memo rule' : '');
-/* guide（版38、覚える漢字だけ）：{chars:[1マスに1字], mode:'trace'（マスにうすい字をなぞる）か 'side'（見本を横に出す）}。なしなら見本は出さない（週末テスト・出し直しは渡さない） */
+/* 漢字の手書き（kind 'k'）は、答えの字数のマスを最初から出さない（版37）。
+   本人「囲むみたいな送りがながある場合、マスを予め2つにしておくと、送りがなを覚える練習にならない」→ 1マスから始めて、子どもが「＋」でマスを足す。
+   送りがなのないことばも同じ形（マスの数が字数のヒントにならないように）。記録の strokes は子どもが作ったマスの数だけ並ぶ。英単語・算数はこれまでどおり。 */
+const PAD_MAX = 8;
+/* guide（版38、覚える漢字だけ）：{chars:[1マスに1字], mode:'trace'（マスにうすい字をなぞる）か 'side'（見本を横に出す）}。なしなら見本は出さない（週末テスト・出し直しは渡さない）。
+   なぞるときだけ、はじめから答えの字数のマスを出す（なぞる字が見えているので字数のヒントにはならない）。見本を見る・見本なしは版37どおり1マスから。 */
 function makePad(el, n, onChange, prompt, kind, guide) {
   if (kind === 'm') return makeMemo(el, onChange, prompt);
-  const wide = kind !== 'k', gd = kind === 'k' && guide && guide.mode && Array.isArray(guide.chars) ? guide : null;
-  el.innerHTML = Array.from({length:n}, (_, i) => `<button type="button" class="box${padCls(kind)}" data-box="${i}" aria-label="${kind === 'k' ? (i + 1) + '字目を書く' : kind === 'm' ? 'けいさんメモを書く' : 'わくを押して書く'}">${gd && gd.mode === 'trace' && gd.chars[i] ? `<span class="gd" aria-hidden="true">${esc(gd.chars[i])}</span>` : ''}<canvas></canvas>${kind === 'k' ? `<span class="tap">${i + 1}</span>` : kind === 'm' ? '<span class="tap">けいさんメモ（押すと大きく書けます）</span>' : ''}</button>`).join('');
-  const cvs = [...el.querySelectorAll('canvas')];
-  const st = {n, wide, kind, prompt: prompt || '', boxes: cvs.map(() => []), order: [], onChange, guide: gd};
-  st.redraw = i => drawStrokes(cvs[i], st.boxes[i], lwOf(kind, false), 3);
-  st.redrawAll = () => { cvs.forEach((c, i) => st.redraw(i)); el.querySelectorAll('.box').forEach((b, i) => b.classList.toggle('has', st.boxes[i].length > 0)); };
-  el.querySelectorAll('.box').forEach((b, i) => b.addEventListener('click', () => openBig(st, i)));
+  const wide = kind !== 'k', grow = kind === 'k', gd = kind === 'k' && guide && guide.mode && Array.isArray(guide.chars) ? guide : null;
+  const n0 = grow ? (gd && gd.mode === 'trace' ? Math.max(1, Math.min(PAD_MAX, gd.chars.length)) : 1) : n;
+  const st = {n: n0, wide, kind, grow, prompt: prompt || '', boxes: [], order: [], onChange, guide: gd};
+  st.boxes = Array.from({length: st.n}, () => []);
+  let cvs = [];
+  const build = () => {
+    st.n = st.boxes.length;
+    el.innerHTML = st.boxes.map((_, i) => `<button type="button" class="box${padCls(kind)}" data-box="${i}" aria-label="${kind === 'k' ? (i + 1) + '字目を書く' : 'わくを押して書く'}">${gd && gd.mode === 'trace' && gd.chars[i] ? `<span class="gd" aria-hidden="true">${esc(gd.chars[i])}</span>` : ''}<canvas></canvas>${kind === 'k' ? `<span class="tap">${i + 1}</span>` : ''}</button>`).join('')
+      + (grow ? `<span class="padctl"><button type="button" class="addbox" aria-label="マスを足す"${st.n >= PAD_MAX ? ' disabled' : ''}>＋</button>${st.n > 1 ? '<button type="button" class="delbox" aria-label="最後のマスをなくす">−</button>' : ''}</span>` : '');
+    cvs = [...el.querySelectorAll('canvas')];
+    el.querySelectorAll('.box').forEach((b, i) => b.addEventListener('click', () => openBig(st, i)));
+    const ad = el.querySelector('.addbox'), dl = el.querySelector('.delbox');
+    if (ad) ad.addEventListener('click', () => { if (st.add()) openBig(st, st.n - 1); });
+    if (dl) dl.addEventListener('click', () => st.remove(st.n - 1));
+    st.redrawAll();
+  };
+  st.redraw = i => { if (cvs[i]) drawStrokes(cvs[i], st.boxes[i], lwOf(kind, false), 3); };
+  st.redrawAll = () => { cvs.forEach((c, i) => st.redraw(i)); el.querySelectorAll('.box').forEach((b, i) => b.classList.toggle('has', (st.boxes[i] || []).length > 0)); };
+  st.add = () => { if (!grow || st.boxes.length >= PAD_MAX) return false; st.boxes.push([]); build(); onChange(); return true; };
+  st.remove = j => {
+    if (!grow || st.boxes.length < 2 || j < 0 || j >= st.boxes.length) return false;
+    if (st.boxes[j].length && !confirm((j + 1) + 'マス目に書いた字も消えます。このマスをなくしますか？')) return false;
+    st.boxes.splice(j, 1); st.order = st.order.filter(x => x !== j).map(x => x > j ? x - 1 : x);
+    build(); onChange(); return true;
+  };
   const ro = new ResizeObserver(() => st.redrawAll()); ro.observe(el);
-  st.clear = () => { st.boxes.forEach(b => b.length = 0); st.order.length = 0; st.redrawAll(); onChange(); };
-  st.full = () => st.boxes.every(b => b.length > 0);
+  st.clear = () => { if (grow) st.boxes = Array.from({length: n0}, () => []); else st.boxes.forEach(b => b.length = 0); st.order.length = 0; build(); onChange(); };
+  st.full = () => st.boxes.length > 0 && st.boxes.every(b => b.length > 0);
   st.ro = ro;
+  build();
   return st;
 }
 function makeMemo(el, onChange, prompt) {
@@ -938,7 +995,10 @@ const BIGT = {e:'わくの中に英語で書こう', m:'とちゅうの計算や
 function updBig() {
   if (!bigSt) return;
   const m = bigSt.kind === 'm', n = bigSt.boxes.length;
-  $('#bigt').textContent = m ? 'けいさんメモ ' + (bigI + 1) + ' / ' + n + ' ページ' : BIGT[bigSt.kind] || (bigI + 1) + '字目 / ' + bigSt.n + '字';
+  const gr = !!bigSt.grow;
+  $('#bigt').textContent = m ? 'けいさんメモ ' + (bigI + 1) + ' / ' + n + ' ページ' : BIGT[bigSt.kind] || (bigI + 1) + '字目' + (gr ? '' : ' / ' + bigSt.n + '字');
+  $('#bigadd').hidden = !gr; $('#bigadd').disabled = gr && bigSt.n >= PAD_MAX; $('#bigdel').hidden = !gr || bigSt.n < 2;
+  $('#bigprev').hidden = !m && bigSt.n < 2;
   $('#bigprev').disabled = bigI === 0; $('#bigprev').textContent = m ? '前のページ' : '前の字';
   $('#bigclr').textContent = m ? 'このページを消す' : bigSt.kind === 'k' ? 'この字を消す' : 'ぜんぶ消す';
   $('#bignext').textContent = m ? (bigI < n - 1 ? 'つぎのページ' : 'ページを足す') : bigI === bigSt.n - 1 ? 'できた' : 'つぎの字';
@@ -957,14 +1017,14 @@ function closeBig() {
   const lwBig = () => lwOf(bigSt.kind, true);
   const redrawBig = () => drawStrokes(bigcv, bigSt.boxes[bigI], lwBig(), 3);
   const pt = e => { const r = bigcv.getBoundingClientRect(); return [Math.round(Math.min(1000, Math.max(0, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.min(1000, Math.max(0, (e.clientY - r.top) / r.height * 1000)))]; };
-  const penW = e => Math.round(22 + Math.min(1, e.pressure) * 80);
+  const penW = e => Math.round((22 + Math.min(1, e.pressure) * 80) * LWSET[LWK].pen);
   const isPen = e => e.pointerType === 'pen' && e.pressure > 0 && e.pressure !== 0.5;
   const drawNew = () => { if (!G || !curS) return; const n = curS.length / 3; segDraw(G, GW, GH, GB, curS, 3, drawn); drawn = n; };
   bigcv.addEventListener('pointerdown', e => {
     if (!bigSt) return; e.preventDefault(); try { bigcv.setPointerCapture(e.pointerId); } catch (x) {}
     [GW, GH] = fitCanvas(bigcv); G = prepCtx(bigcv); GB = Math.min(GW, GH) * lwBig();
     pxU = bigcv.getBoundingClientRect().width / 1000;
-    const [x, y] = pt(e); lastW = isPen(e) ? penW(e) : 70; lastT = e.timeStamp; lastV = 0; drawn = 0;
+    const [x, y] = pt(e); lastW = isPen(e) ? penW(e) : LWSET[LWK].s; lastT = e.timeStamp; lastV = 0; drawn = 0;
     curS = [x, y, lastW]; bigSt.boxes[bigI].push(curS); bigSt.order.push(bigI); drawNew();
   });
   bigcv.addEventListener('pointermove', e => {
@@ -974,7 +1034,7 @@ function closeBig() {
       const [x, y] = pt(ev), lx = curS[curS.length - 3], ly = curS[curS.length - 2];
       const d = Math.hypot(x - lx, y - ly); if (d < 4) continue;
       const dt = Math.max(1, ev.timeStamp - lastT); lastV = d * pxU / dt; lastT = ev.timeStamp;
-      const target = isPen(ev) ? penW(ev) : Math.max(20, Math.min(100, 75 - lastV * 25));
+      const target = isPen(ev) ? penW(ev) : LWSET[LWK].f(lastV);
       lastW = Math.round(lastW * 0.6 + target * 0.4);
       curS.push(x, y, lastW);
     }
@@ -988,7 +1048,7 @@ function closeBig() {
       curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext * 0.6))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext * 0.6))), Math.round(lastW * 0.45));
       curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext))), 10);
     } else if (n >= 3 && e.timeStamp - lastT > 120 && !isPen(e)) {
-      curS.push(curS[n - 3], curS[n - 2], Math.max(lastW, 100));
+      curS.push(curS[n - 3], curS[n - 2], Math.max(lastW, LWSET[LWK].stop));
     }
     drawNew();
   });
@@ -1003,6 +1063,8 @@ function closeBig() {
     if (bigSt.kind === 'm') { if (bigI === bigSt.boxes.length - 1) { if (bigSt.boxes.length >= 8) return; bigSt.boxes.push([]); bigSt.n = bigSt.boxes.length; } bigI++; $('#big').scrollTop = 0; $('#bigscroll').scrollTop = 0; updBig(); return; }
     if (bigI < bigSt.n - 1) { bigI++; updBig(); } else closeBig();
   });
+  $('#bigadd').addEventListener('click', () => { if (bigSt && bigSt.grow && bigSt.add()) { bigI = bigSt.n - 1; updBig(); } });
+  $('#bigdel').addEventListener('click', () => { if (bigSt && bigSt.grow && bigSt.remove(bigI)) { bigI = Math.min(bigI, bigSt.n - 1); updBig(); } });
   $('#bigpan').addEventListener('click', () => { const on = $('#bigbox').classList.toggle('pan'); $('#bigpan').textContent = on ? '書く' : '上下に動かす'; $('#bigpan').classList.toggle('main', on); });
   $('#bigclose').addEventListener('click', closeBig);
 }
@@ -1138,7 +1200,7 @@ function pracItems() {
   return items().filter(i => isKE(i) && i.status !== 'cand' && ((i.learnOn && lday(i) >= mon && lday(i) <= fri && tries(i.id).length > 0) || i.status === 'active' || i.status === 'wait'))
     .sort((a, b) => a.type === b.type ? (a.a < b.a ? -1 : 1) : a.type === 'k' ? -1 : 1);
 }
-function promptH(it) { return it.type === 'e' ? `<p class="q">${esc(it.r)}</p><p class="hint">英語で書こう。わくを押すと、大きなわくで書けます。</p>` : `<p class="q">${sentence(it, 'r')}</p><p class="hint">黄色のところを漢字で書こう。マスを押すと、大きなマスで書けます。</p>`; }
+function promptH(it) { return it.type === 'e' ? `<p class="q">${esc(it.r)}</p><p class="hint">英語で書こう。わくを押すと、大きなわくで書けます。</p>` : `<p class="q">${sentence(it, 'r')}</p><p class="hint">黄色のところを漢字で書こう。マスを押すと、大きなマスで書けます。1マスに1字。マスは「＋」で足せます。</p>`; }
 function padFor(q, it, onCh, gm) { return it.type === 'e' ? makePad($('#padbox-' + q), 1, onCh, esc(it.r) + ' を英語で', 'e') : makePad($('#padbox-' + q), [...it.a].length, onCh, sentence(it, 'r'), 'k', gm && gm !== 'none' ? {chars: [...it.a], mode: gm} : null); }
 function gdHeadH(it, gm) { return it.type === 'k' && gm ? `<p class="hint" style="margin:6px 0 0;color:var(--ink)"><b>${esc(LG_TXT[gm])}</b>${gm === 'trace' ? '（マスを押すと、大きなマスでなぞれます）' : ''}</p>${gm === 'side' ? gdSideH([...it.a], 96) : ''}` : ''; }
 function answerH(it, a) {
@@ -1315,7 +1377,7 @@ function renderRev(q, force) {
   const next = `<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="next" data-q="${q}">つぎへ</button></div>`;
   if (ty === 'k') {
     if (cur.step === 'q') {
-      box.innerHTML = `<div class="card">${head}<p class="q">${sentence(it, 'r')}</p><p class="hint">黄色のところを漢字で書こう。マスを押すと、大きなマスで書けます。書いたら答えが見られます。</p><div class="pad" id="padbox-${q}"></div>${btns}</div>`;
+      box.innerHTML = `<div class="card">${head}<p class="q">${sentence(it, 'r')}</p><p class="hint">黄色のところを漢字で書こう。マスを押すと、大きなマスで書けます。1マスに1字。マスは「＋」で足せます。書いたら答えが見られます。</p><div class="pad" id="padbox-${q}"></div>${btns}</div>`;
       R.pad = makePad($('#padbox-' + q), [...it.a].length, onCh, sentence(it, 'r'), 'k');
     } else {
       box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans">${esc(it.a)}</p><p class="q">${sentence(it, 'a')}</p>${soCompareH(it.a, a)}<p class="note">声に出して読もう：「${esc(it.r)}」<br>○か×かは、おうちの人が見て決めます。とめ・はらいと、書き順もよく見てね。</p>${next}</div>`;
@@ -1980,6 +2042,7 @@ function renderOya() {
   renderLock();
   if (!unlocked) return;
   renderOTabs(); renderOSub(); renderPlans();
+  if (OT === 's') renderLW();
   renderUsers(); $('#connlink').textContent = multiUser() ? uName(meU()) + '用のリンクをコピー' : 'お子さん用のリンクをコピー';
   $('#synced').textContent = API ? (loadedAt ? '読みこみ：' + loadedAt.getHours() + ':' + pad2(loadedAt.getMinutes()) : '') : 'おためし版';
   const W = waiting();
@@ -1990,7 +2053,7 @@ function renderOya() {
     const it = S.items[a.item]; if (!it) return '';
     if (it.type === 'm') return `<div class="g1"><div class="row"><span class="tag">算数・${esc(mkName(it))}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'daily' ? 'ノルマの算数' : a.mode === 'extra' ? 'おまけの算数' : esc(STAGE[Math.min(a.st, 2)])}</span>${hintTagH(a)}</div><p class="q">${a.p ? probH(a.p) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, a.pk || 'w')}</span><p class="note">答えの例：${a.p ? ansH(a.p) : ''}</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div></div>`;
     const ke = it.type === 'e';
-    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' + (wtCarry(a.wk).has(it.id) ? '・繰り越し' : '') : a.mode === 'learn' ? '覚える字・' + a.try + '回目' + (a.gd && LG_TAG[a.gd] ? '（' + LG_TAG[a.gd] + '）' : '') + (a.qd && a.qd > a.d ? '・先取り' : '') : esc(STAGE[Math.min(a.st, 2)])}</span>${ke && a.mode === 'wk' ? `<span class="tag">発音テスト：${esc(pvAnsTxt(a.pv))}</span>` : ke ? (pronOf(a.d, it.id) ? `<span class="tag">発音チェック ○${pvOf(a.d, it.id) && pvTxt(pvOf(a.d, it.id)) ? '・' + esc(pvTxt(pvOf(a.d, it.id))) : ''}</span>` : '<span class="tag g">発音チェック まだ</span>') : ''}${a.self ? `<span class="tag g">自分では ${a.self === 'ok' ? '合っていた' : 'まちがえた'}</span>` : ''}</div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : [...it.a].length, ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}${ke && a.mode === 'wk' ? `<p class="hint">書きと発音の両方ができていたら○。どちらかがまちがいなら、つぎの週のテストに繰り越します。</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 書きも発音もできた</button><button class="btn red" data-act="g" data-ok="0" data-why="w" data-id="${esc(a.id)}">× 書きがちがう</button><button class="btn red" data-act="g" data-ok="0" data-why="p" data-id="${esc(a.id)}">× 発音がちがう</button></div>` : `<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div>`}</div>`;
+    return `<div class="g1"><div class="row"><span class="tag">${ke ? '英単語' : '漢字'}</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'wk' || a.mode === 'learn' ? '' : 'g'}">${a.mode === 'wk' ? '週末テスト' + (wtCarry(a.wk).has(it.id) ? '・繰り越し' : '') : a.mode === 'learn' ? '覚える字・' + a.try + '回目' + (a.gd && LG_TAG[a.gd] ? '（' + LG_TAG[a.gd] + '）' : '') + (a.qd && a.qd > a.d ? '・先取り' : '') : esc(STAGE[Math.min(a.st, 2)])}</span>${ke && a.mode === 'wk' ? `<span class="tag">発音テスト：${esc(pvAnsTxt(a.pv))}</span>` : ke ? (pronOf(a.d, it.id) ? `<span class="tag">発音チェック ○${pvOf(a.d, it.id) && pvTxt(pvOf(a.d, it.id)) ? '・' + esc(pvTxt(pvOf(a.d, it.id))) : ''}</span>` : '<span class="tag g">発音チェック まだ</span>') : ''}${a.self ? `<span class="tag g">自分では ${a.self === 'ok' ? '合っていた' : 'まちがえた'}</span>` : ''}</div><p class="q">${ke ? esc(it.r) : sentence(it, 'r')}</p><div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 2}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(ke ? 1 : boxN(a, it.a), ke ? 'e' : '')}</span><span class="${ke ? 'en' : ''}" style="font:600 34px 'Klee One',serif">${esc(it.a)}</span></div>${ke ? '' : `<details><summary>書き順をくらべる</summary>${soCompareH(it.a, a)}</details>${soNotesH(it.a, a)}`}${ke && a.mode === 'wk' ? `<p class="hint">書きと発音の両方ができていたら○。どちらかがまちがいなら、つぎの週のテストに繰り越します。</p><div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 書きも発音もできた</button><button class="btn red" data-act="g" data-ok="0" data-why="w" data-id="${esc(a.id)}">× 書きがちがう</button><button class="btn red" data-act="g" data-ok="0" data-why="p" data-id="${esc(a.id)}">× 発音がちがう</button></div>` : `<div class="row"><button class="btn main" data-act="g" data-ok="1" data-id="${esc(a.id)}">○ 合っている</button><button class="btn red" data-act="g" data-ok="0" data-id="${esc(a.id)}">× まちがい</button></div>`}</div>`;
   }).join('') : '<p class="hint">採点を待っているものはありません。</p>';
   paintMinis($('#grade'));
   W.forEach(a => { const it = S.items[a.item]; if (it && it.type === 'k') soFetch(it.a); });
@@ -2112,13 +2175,17 @@ function soCheck(ch, strokes, sv) {
   });
   return out;
 }
+/* 子どもが作ったマスの数（版37からマスは自分で足すので、答えの字数とちがうことがある）。記録のないときは答えの字数 */
+const boxN = (a, word) => a && a.strokes && a.strokes.length ? a.strokes.length : [...word].length;
+const boxDiffH = (a, word) => a && a.strokes && a.strokes.length && a.strokes.length !== [...word].length ? `<p class="note" style="color:var(--red)">マスの数が答えとちがいます（書いたマス ${a.strokes.length}・答え ${[...word].length}字）</p>` : '';
 function soCompareH(word, a) {
   const chars = [...word], st = a ? a.strokes || [] : [], sv = a ? a.sv || 2 : 2, any = chars.some(soData) || !!API;
   soFetch(word);
-  return `<p class="hint">きみの書き順（赤い数字が書いた順）${any ? '　／　正しい書き順' : ''}</p><div class="row">${chars.map((ch, i) => `<div class="sop"><span data-sv="${sv}" data-num="1" data-strokes="${esc(JSON.stringify([st[i] || []]))}">${miniHTML(1, '')}</span>${soData(ch) ? soSvg(ch, 88) : `<span data-so="${esc(ch)}" data-sz="88"></span>`}</div>`).join('')}</div>`;
+  const n = Math.max(chars.length, st.length);
+  return `<p class="hint">きみの書き順（赤い数字が書いた順）${any ? '　／　正しい書き順' : ''}</p>${boxDiffH(a, word)}<div class="row">${Array.from({length: n}, (_, i) => { const ch = chars[i]; return `<div class="sop"><span data-sv="${sv}" data-num="1" data-strokes="${esc(JSON.stringify([st[i] || []]))}">${miniHTML(1, '')}</span>${!ch ? '' : soData(ch) ? soSvg(ch, 88) : `<span data-so="${esc(ch)}" data-sz="88"></span>`}</div>`; }).join('')}</div>`;
 }
 function soNotesH(word, a) {
-  if (!a || !a.strokes) return '';
+  if (!a || !a.strokes || a.strokes.length !== [...word].length) return ''; // マスの数がちがうときは、どの字のマスか決められないので出さない
   const res = [...word].map((ch, i) => [ch, soCheck(ch, a.strokes[i], a.sv || 2)]).filter(x => x[1]);
   if (!res.length) return '';
   const bad = res.filter(x => x[1].length);
@@ -4681,11 +4748,11 @@ function renderKW(c, force) {
     return;
   }
   if (K.step === 'k' && !a2) { // 反対語：漢字で書く
-    box.innerHTML = `<div class="card">${head}<p class="rk ok"><b>○</b>せいかい！</p><p class="q sm">「<b>${esc(w.ch[0])}</b>」を<b>漢字</b>で書こう。</p><p class="hint">マスを押すと、大きなマスで書けます。「${esc(w.w)}」の反対の意味のことばです。</p><div class="pad" id="kwpad-${c}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="kgclr" data-c="${c}">ぜんぶ消す</button><button class="btn main big" data-act="kgsub" data-c="${c}" id="kwsub-${c}" disabled>書けた</button></div></div>`;
+    box.innerHTML = `<div class="card">${head}<p class="rk ok"><b>○</b>せいかい！</p><p class="q sm">「<b>${esc(w.ch[0])}</b>」を<b>漢字</b>で書こう。</p><p class="hint">マスを押すと、大きなマスで書けます。1マスに1字。マスは「＋」で足せます。「${esc(w.w)}」の反対の意味のことばです。</p><div class="pad" id="kwpad-${c}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="kgclr" data-c="${c}">ぜんぶ消す</button><button class="btn main big" data-act="kgsub" data-c="${c}" id="kwsub-${c}" disabled>書けた</button></div></div>`;
     K.pad = makePad($('#kwpad-' + c), [...w.k].length, () => { const b = $('#kwsub-' + c); if (b && K.pad) b.disabled = !K.pad.full(); }, esc(w.ch[0]) + ' を漢字で', 'k');
     return;
   }
-  box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans">${esc(w.k)}</p><p class="q sm">「${esc(w.w)}」⇔「${esc(w.k)}」（${esc(w.ch[0])}）</p><p class="hint">きみの字：<span data-sv="${a2.sv || 3}" data-strokes="${esc(JSON.stringify(a2.strokes || []))}">${miniHTML([...w.k].length, '')}</span></p><p class="note">${esc(w.e || '')}<br>漢字の○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
+  box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans">${esc(w.k)}</p><p class="q sm">「${esc(w.w)}」⇔「${esc(w.k)}」（${esc(w.ch[0])}）</p><p class="hint">きみの字：<span data-sv="${a2.sv || 3}" data-strokes="${esc(JSON.stringify(a2.strokes || []))}">${miniHTML(boxN(a2, w.k), '')}</span></p><p class="note">${esc(w.e || '')}<br>漢字の○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
   paintMinis(box);
 }
 function kgKeys() { // 読みこみ直し・おためしの日を変えたとき
@@ -4762,7 +4829,7 @@ function kgGradeH(a) {
     return `<div class="g1"><div class="row"><span class="tag">国語・読解</span><span class="tag g">${esc(jd(a.d))}</span>${set ? `<span class="tag g">${esc(set.d.title)}</span>` : ''}</div>${set ? `<details><summary>文章を読む</summary>${kgTextH(set)}</details>` : ''}<p class="q sm">${q ? esc(q.q) : ''}</p><span class="big-mini xl" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML((a.strokes || [1]).length, 'w')}</span>${q ? `<p class="note">答えの例：${esc(q.ex)}<br>めやす：${esc(q.e || '')}</p>` : ''}${btn}</div>`;
   }
   const w = KG && KG.byW[a.wid];
-  return `<div class="g1"><div class="row"><span class="tag">国語・反対語の漢字</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'kwr' ? 'ことばの出し直し' : '毎日のことば'}</span></div>${w ? `<p class="q sm">「${esc(w.w)}」の反対 →「${esc(w.ch[0])}」を漢字で</p>` : ''}<div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 3}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(w ? [...w.k].length : (a.strokes || [1]).length, '')}</span>${w ? `<span style="font:600 34px 'Klee One',serif">${esc(w.k)}</span>` : ''}</div><p class="hint">×にすると、このことばは あしたから出し直しに入ります。</p>${btn}</div>`;
+  return `<div class="g1"><div class="row"><span class="tag">国語・反対語の漢字</span><span class="tag g">${esc(jd(a.d))}</span><span class="tag g">${a.mode === 'kwr' ? 'ことばの出し直し' : '毎日のことば'}</span></div>${w ? `<p class="q sm">「${esc(w.w)}」の反対 →「${esc(w.ch[0])}」を漢字で</p>` : ''}<div class="row" style="gap:16px"><span class="big-mini" data-sv="${a.sv || 3}" data-strokes="${esc(JSON.stringify(a.strokes || []))}">${miniHTML(w ? boxN(a, w.k) : (a.strokes || [1]).length, '')}</span>${w ? `<span style="font:600 34px 'Klee One',serif">${esc(w.k)}</span>` : ''}</div><p class="hint">×にすると、このことばは あしたから出し直しに入ります。</p>${btn}</div>`;
 }
 function kgLogH() { // この1週間の国語
   const t = today(), days = {};
@@ -4809,6 +4876,7 @@ document.addEventListener('click', async e => {
   else if (act === 'mhint') { const c = b.dataset.c, s = MS[c]; if (!s || s.step !== 'q') return; s.hint = Math.min(2, (s.hint || 0) + 1); const el = document.getElementById('hb-' + c); if (el) el.outerHTML = hintAreaH(c); }
   else if (act === 'pronrec' || act === 'pronagain') pronRec(b.dataset.id, b.dataset.ans || '');
   else if (act === 'ktab') { setTab(b.dataset.tab); render(); }
+  else if (act === 'lw') { setLW(b.dataset.v); toast(LWK === 't' ? '線を細めにしました' : '線をふつうの太さにしました'); }
   else if (act === 'otab') { const ch = b.dataset.ot !== OT; setOTab(b.dataset.ot); render(); if (ch) { const tb = document.querySelector('.otabs'); if (tb && tb.getBoundingClientRect().top < 0) tb.scrollIntoView(); } }
   else if (act === 'mall' || act === 'mnone') { document.querySelectorAll('#setmath [data-k]').forEach(x => x.setAttribute('aria-pressed', act === 'mall' ? 'true' : 'false')); mathDirty = true; }
   else if (act === 'pvh') { const id = b.dataset.id; if (PVH.has(id)) PVH.delete(id); else PVH.add(id); renderPvTab(); }
