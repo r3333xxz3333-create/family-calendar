@@ -895,6 +895,9 @@ function segDraw(g, w, h, base, st, k, from) {
   const n = Math.floor(st.length / k);
   const X = i => st[i * k] / 1000 * w, Y = i => st[i * k + 1] / 1000 * h, W = i => k === 3 ? base * st[i * k + 2] / 60 : base;
   if (n === 1 && from === 0) { g.beginPath(); g.arc(X(0), Y(0), Math.max(0.6, W(0) / 2), 0, 7); g.fill(); return; }
+  // ちょんと触れただけの点（i の点など）：同じ場所の点が2つ以上だと長さ0の線になり、キャンバスでは描かれずに消えるので、丸で描く（版39）
+  if (n > 1 && from < n) { let same = true; for (let i = 1; i < n && same; i++) same = Math.abs(st[i * k] - st[0]) <= 1 && Math.abs(st[i * k + 1] - st[1]) <= 1;
+    if (same) { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, W(i)); g.beginPath(); g.arc(X(0), Y(0), Math.max(0.6, r / 2), 0, 7); g.fill(); return; } }
   for (let i = Math.max(1, from); i < n; i++) { g.lineWidth = Math.max(0.8, (W(i - 1) + W(i)) / 2); g.beginPath(); g.moveTo(X(i - 1), Y(i - 1)); g.lineTo(X(i), Y(i)); g.stroke(); }
 }
 function prepCtx(cv) { const g = cv.getContext('2d'); g.strokeStyle = g.fillStyle = inkColor(); g.lineCap = 'round'; g.lineJoin = 'round'; return g; }
@@ -5088,7 +5091,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-39" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版39（英単語の手書きも、細めの設定で細い線になるようにした）</p>
+<p class="hint" id="ver" data-ver="20261221-39" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版39（英単語の手書きも、細めの設定で細い線になるようにした。i の点のように、ちょんと触れただけの点が消えないようにした）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
