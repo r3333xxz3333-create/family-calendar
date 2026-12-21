@@ -408,7 +408,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
     </div>
     <h2>書く線の太さ <small>この端末だけの設定</small></h2>
     <div class="card">
-     <p class="hint" style="margin-top:0">指で書くときの線の太さです。細めは、ふつうの速さで細い線になり、ゆっくり止めたところだけ少し太くなります。これから書く線に使います（前に書いた字の見え方はそのままです）。</p>
+     <p class="hint" style="margin-top:0">指で書くときの線の太さです（漢字・英単語・算数のどれにも使います）。細めは、ふつうの速さで細い線になり、ゆっくり止めたところだけ少し太くなります。これから書く線に使います（前に書いた字の見え方はそのままです）。</p>
      <div class="row lwrow">
       <button type="button" class="chip lwbtn" data-act="lw" data-v="t" aria-pressed="false"><canvas class="lwdemo" data-v="t"></canvas>細め</button>
       <button type="button" class="chip lwbtn" data-act="lw" data-v="n" aria-pressed="false"><canvas class="lwdemo" data-v="n"></canvas>ふつう</button>
@@ -865,9 +865,10 @@ const LW = {big:0.025, bigWide:0.05, pad:0.04, padWide:0.05, mini:0.045, miniWid
  指で書くと、点ごとの太さ w（20〜100、60で基本の太さ）を速さから決めて [x,y,w] で記録する。表示は記録した w を使うので、
  この設定は「これから書く線」だけに効き、前に書いた字の見え方は変わらない。 */
 const LWSET = {
-  n: {s: 70, f: v => Math.max(20, Math.min(100, 75 - v * 25)), stop: 100, pen: 1},
-  t: {s: 42, f: v => v < 0.06 ? 48 : Math.max(24, Math.min(50, 42 - Math.min(v, 1.6) * 10)), stop: 58, pen: 0.7}
+  n: {s: 70, f: v => Math.max(20, Math.min(100, 75 - v * 25)), stop: 100, pen: 1, e: 1},
+  t: {s: 42, f: v => v < 0.06 ? 48 : Math.max(24, Math.min(50, 42 - Math.min(v, 1.6) * 10)), stop: 58, pen: 0.7, e: 0.55}
 };
+// e：英単語（横長のマス）だけにかける倍率。横長のマスは基本の太さが漢字の2倍あるので、細めのときは記録する w をさらに細くする（版39）
 let LWK = (() => { try { const v = localStorage.getItem('jishu-lw'); return v === 'n' || v === 't' ? v : 't'; } catch (e) { return 't'; } })();
 function setLW(v) { if (!LWSET[v]) return; LWK = v; try { localStorage.setItem('jishu-lw', v); } catch (e) {} renderLW(); }
 function renderLW() {
@@ -904,6 +905,9 @@ function segDraw(g, w, h, base, st, k, from) {
   const n = Math.floor(st.length / k);
   const X = i => st[i * k] / 1000 * w, Y = i => st[i * k + 1] / 1000 * h, W = i => k === 3 ? base * st[i * k + 2] / 60 : base;
   if (n === 1 && from === 0) { g.beginPath(); g.arc(X(0), Y(0), Math.max(0.6, W(0) / 2), 0, 7); g.fill(); return; }
+  // ちょんと触れただけの点（i の点など）：同じ場所の点が2つ以上だと長さ0の線になり、キャンバスでは描かれずに消えるので、丸で描く（版39）
+  if (n > 1 && from < n) { let same = true; for (let i = 1; i < n && same; i++) same = Math.abs(st[i * k] - st[0]) <= 1 && Math.abs(st[i * k + 1] - st[1]) <= 1;
+    if (same) { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, W(i)); g.beginPath(); g.arc(X(0), Y(0), Math.max(0.6, r / 2), 0, 7); g.fill(); return; } }
   for (let i = Math.max(1, from); i < n; i++) { g.lineWidth = Math.max(0.8, (W(i - 1) + W(i)) / 2); g.beginPath(); g.moveTo(X(i - 1), Y(i - 1)); g.lineTo(X(i), Y(i)); g.stroke(); }
 }
 function prepCtx(cv) { const g = cv.getContext('2d'); g.strokeStyle = g.fillStyle = inkColor(); g.lineCap = 'round'; g.lineJoin = 'round'; return g; }
@@ -1019,13 +1023,15 @@ function closeBig() {
   const pt = e => { const r = bigcv.getBoundingClientRect(); return [Math.round(Math.min(1000, Math.max(0, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.min(1000, Math.max(0, (e.clientY - r.top) / r.height * 1000)))]; };
   const penW = e => Math.round((22 + Math.min(1, e.pressure) * 80) * LWSET[LWK].pen);
   const isPen = e => e.pointerType === 'pen' && e.pressure > 0 && e.pressure !== 0.5;
+  let WM = 1; const wr = v => Math.max(1, Math.round(v * WM));
   const drawNew = () => { if (!G || !curS) return; const n = curS.length / 3; segDraw(G, GW, GH, GB, curS, 3, drawn); drawn = n; };
   bigcv.addEventListener('pointerdown', e => {
     if (!bigSt) return; e.preventDefault(); try { bigcv.setPointerCapture(e.pointerId); } catch (x) {}
     [GW, GH] = fitCanvas(bigcv); G = prepCtx(bigcv); GB = Math.min(GW, GH) * lwBig();
     pxU = bigcv.getBoundingClientRect().width / 1000;
     const [x, y] = pt(e); lastW = isPen(e) ? penW(e) : LWSET[LWK].s; lastT = e.timeStamp; lastV = 0; drawn = 0;
-    curS = [x, y, lastW]; bigSt.boxes[bigI].push(curS); bigSt.order.push(bigI); drawNew();
+    WM = bigSt.kind === 'e' ? LWSET[LWK].e : 1;
+    curS = [x, y, wr(lastW)]; bigSt.boxes[bigI].push(curS); bigSt.order.push(bigI); drawNew();
   });
   bigcv.addEventListener('pointermove', e => {
     if (!curS) return; e.preventDefault();
@@ -1036,7 +1042,7 @@ function closeBig() {
       const dt = Math.max(1, ev.timeStamp - lastT); lastV = d * pxU / dt; lastT = ev.timeStamp;
       const target = isPen(ev) ? penW(ev) : LWSET[LWK].f(lastV);
       lastW = Math.round(lastW * 0.6 + target * 0.4);
-      curS.push(x, y, lastW);
+      curS.push(x, y, wr(lastW));
     }
     drawNew();
   });
@@ -1045,10 +1051,10 @@ function closeBig() {
     const n = curS.length;
     if (n >= 6 && lastV > 1.1 && !isPen(e)) {
       const dx = curS[n - 3] - curS[n - 6], dy = curS[n - 2] - curS[n - 5], d = Math.hypot(dx, dy) || 1, ext = Math.min(45, lastV * 18);
-      curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext * 0.6))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext * 0.6))), Math.round(lastW * 0.45));
+      curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext * 0.6))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext * 0.6))), wr(lastW * 0.45));
       curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext))), 10);
     } else if (n >= 3 && e.timeStamp - lastT > 120 && !isPen(e)) {
-      curS.push(curS[n - 3], curS[n - 2], Math.max(lastW, LWSET[LWK].stop));
+      curS.push(curS[n - 3], curS[n - 2], wr(Math.max(lastW, LWSET[LWK].stop)));
     }
     drawNew();
   });
