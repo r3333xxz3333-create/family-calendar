@@ -82,7 +82,7 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .padctl button{width:56px;min-height:48px;border:2px dashed var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);font:700 28px/1 system-ui,sans-serif;cursor:pointer}
 .padctl .addbox{min-height:72px;font-size:34px}
 .padctl button:disabled{opacity:.35}
-/* 覚える漢字の見本（版38）：なぞる字はマスのうしろにうすく、横に出す見本は書き順つき */
+/* 覚える漢字の見本（版40）：なぞる字はマスのうしろにうすく、横に出す見本は書き順つき */
 .box:not(.wide),.bigbox:not(.wide){container-type:inline-size}
 .gd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 60px/1 "Klee One",serif;font-size:80cqi;color:var(--ink);opacity:.2;pointer-events:none;z-index:0;user-select:none}
 .bigbox .gd{font-size:40vh;font-size:80cqi}
@@ -918,7 +918,7 @@ const padCls = kind => (kind !== 'k' ? ' wide' : '') + (kind === 'm' ? ' memo' :
    本人「囲むみたいな送りがながある場合、マスを予め2つにしておくと、送りがなを覚える練習にならない」→ 1マスから始めて、子どもが「＋」でマスを足す。
    送りがなのないことばも同じ形（マスの数が字数のヒントにならないように）。記録の strokes は子どもが作ったマスの数だけ並ぶ。英単語・算数はこれまでどおり。 */
 const PAD_MAX = 8;
-/* guide（版38、覚える漢字だけ）：{chars:[1マスに1字], mode:'trace'（マスにうすい字をなぞる）か 'side'（見本を横に出す）}。なしなら見本は出さない（週末テスト・出し直しは渡さない）。
+/* guide（版40、覚える漢字だけ）：{chars:[1マスに1字], mode:'trace'（マスにうすい字をなぞる）か 'side'（見本を横に出す）}。なしなら見本は出さない（週末テスト・出し直しは渡さない）。
    なぞるときだけ、はじめから答えの字数のマスを出す（なぞる字が見えているので字数のヒントにはならない）。見本を見る・見本なしは版37どおり1マスから。 */
 function makePad(el, n, onChange, prompt, kind, guide) {
   if (kind === 'm') return makeMemo(el, onChange, prompt);
@@ -1177,7 +1177,7 @@ function renderQuota() {
  2. 子どもは その日の字を「見る（字・読み・書き順・例文）→書く」。書いた1回目と2回目は記録して、親が採点する。
  3. 1回目か2回目が×なら、その字は出し直しに入る（つぎの日から）。2回とも○なら「覚えた」。
  4. 平日は、今週の字を何回でも書いて練習できる（記録しない）。
- 版38（本人 12/21「漢字の練習の欄は、見本が無いと練習出来ない。あと、3回目は、見本を表示しないなどはどうですか？」）：
+ 版40（本人 12/21「漢字の練習の欄は、見本が無いと練習出来ない。あと、3回目は、見本を表示しないなどはどうですか？」）：
   ・覚える漢字は3回書く。1回目＝マスにうすい見本をなぞる（gd 'trace'）、2回目＝見本（書き順つき）を横に出して見ながら書く（gd 'side'）、3回目＝見本なし（gd 'none'）。3回とも記録して親が採点する。
   ・判定は前と同じ考え方：どれか1回でも×なら出し直し（つぎの日から）、書いた回がぜんぶ○なら「覚えた」。
   ・英単語は今までどおり2回。前の版で1回目を見本なしで書いた漢字（記録に gd がない）も2回のまま。
@@ -5119,7 +5119,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-38" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版38（覚える漢字は3回書く。1回目はうすい見本をなぞる、2回目は見本を見ながら、3回目は見本なし）</p>
+<p class="hint" id="ver" data-ver="20261221-40" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版40（覚える漢字は3回書く。1回目はうすい見本をなぞる、2回目は見本を見ながら、3回目は見本なし）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
