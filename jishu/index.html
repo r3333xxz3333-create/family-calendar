@@ -81,7 +81,8 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 [data-strokes]:has(>.mini.lg){max-width:100%;min-width:0}
 .mini.wide.lg{width:calc(150px * var(--sp));max-width:100%}
 .big-mini .mini.wide.lg{width:calc(220px * var(--sp))}
-.mini.wide.lg canvas,.big-mini .mini.wide.lg canvas{width:100%;height:auto;aspect-ratio:calc(2.4 * var(--sp))}
+.big-mini.xl .mini.wide.lg{width:calc(480px * var(--sp))}
+.mini.wide.lg canvas,.big-mini .mini.wide.lg canvas,.big-mini.xl .mini.wide.lg canvas{width:100%;height:auto;aspect-ratio:calc(2.4 * var(--sp))}
 .box.wide.lg{aspect-ratio:calc(2.4 * var(--sp));max-width:min(100%,calc(520px * var(--sp)))}
 .bigbox.wide.sl{margin-bottom:62px}
 #bigslide{position:absolute;left:-3px;right:-3px;top:calc(100% + 10px);height:52px;display:flex;gap:8px;z-index:2}
@@ -982,6 +983,7 @@ function makePad(el, n, onChange, prompt, kind, guide) {
   const ro = new ResizeObserver(() => st.redrawAll()); ro.observe(el);
   st.clear = () => { if (grow) st.boxes = Array.from({length: n0}, () => []); else st.boxes.forEach(b => b.length = 0); st.order.length = 0; build(); onChange(); };
   st.full = () => st.boxes.length > 0 && st.boxes.every(b => b.length > 0);
+  st.load = bs => { st.boxes = bs; st.order = bs.flatMap((b, i) => b.map(() => i)); build(); onChange(); }; // 前に書いた字から続ける（週末テストの「書き直す」）
   st.ro = ro;
   build();
   return st;
@@ -1394,7 +1396,7 @@ function renderTabs() {
   document.querySelectorAll('#v-kyou [data-tab]').forEach(x => { if (x.classList.contains('ktab')) return; x.hidden = x.dataset.tab !== TAB; });
 }
 function pickNext(q) { const l = dueOf(q); RQ[q].cur = l.length ? {id:l[0].id, step:'q'} : null; }
-function resetRev() { for (const q in RQ) { RQ[q].cur = null; RQ[q].key = ''; } }
+function resetRev() { for (const q in RQ) { RQ[q].cur = null; RQ[q].key = ''; } for (const v in TSTASH) TSTASH[v].t = null; } // ほかのタブに残した週末テストの書きかけも消す（人を変えたとき、前の人の字が残らないように）
 function renderSum() {
   const t = today(), d = day(t), p = prints(), qd = curQ();
   const pd = qd ? prDone(qd) : 0;
@@ -1412,7 +1414,7 @@ function renderPrints() {
 function renderReview(force) { ['t', 'k', 'e', 'm'].forEach(q => renderRev(q, force)); }
 function renderRev(q, force) {
   const R = RQ[q], box = $('#rev-' + q);
-  if (!R.cur || !S.items[R.cur.id] || (q === 't' && S.items[R.cur.id].type !== TAB) || (R.cur.step === 'q' && !dueOf(q).some(i => i.id === R.cur.id))) pickNext(q);
+  if (!R.cur || !S.items[R.cur.id] || (q === 't' && S.items[R.cur.id].type !== TAB) || (R.cur.step !== 'a' && !dueOf(q).some(i => i.id === R.cur.id))) pickNext(q);
   const cur = R.cur;
   const tmN = q === 't' ? 0 : items().filter(i => i.type === q && i.status === 'active' && i.due === addDays(today(), 1)).length;
   const key = cur ? cur.id + ':' + cur.step + ':' + (cur.ans || '') + (cur.pr ? ':p' : '') + ':' + (cur.self || '') + (cur.fixed ? ':f' : '') : 'none:' + tmN;
@@ -1440,12 +1442,18 @@ function renderRev(q, force) {
   const a = cur.ans ? S.answers[cur.ans] : null;
   const mine = n => `<span data-sv="${a ? a.sv || 2 : 2}" data-strokes="${esc(JSON.stringify(a ? a.strokes || [] : []))}">${miniHTML(n, it.type === 'e' ? 'e' : '')}</span>`;
   const btns = `<div class="row" style="justify-content:center"><button class="btn" data-act="clear" data-q="${q}">ぜんぶ消す</button><button class="btn main big" data-act="ksub" data-q="${q}" id="ksub-${q}" disabled>書けた</button></div>`;
-  const onCh = () => { const b = $('#ksub-' + q); if (b && R.pad) b.disabled = !R.pad.full(); };
+  const onCh = () => { const b = $('#ksub-' + q); if (b && R.pad) b.disabled = !R.pad.full(); if (R.pad && cur.draft) cur.draft = R.pad.boxes; };
+  const wrote = q === 't' ? '書けたら「書けた」を押そう。答えを見る前に、書き直せます。' : '書いたら答えが見られます。';
+  if (q === 't' && cur.step === 'c') { // 週末テスト：「書けた」のあと、答えを出す前に自分の字だけを見せる。まだ記録しない（「答えを見る」で記録する）
+    const e = ty === 'e';
+    box.innerHTML = `<div class="card">${head}<p class="q">${e ? esc(it.r) : sentence(it, 'r')}</p><p class="hint" style="margin-top:12px">きみの字</p><span class="big-mini${e ? ' xl' : ''}" data-sv="3" data-strokes="${esc(JSON.stringify(cur.draft))}">${miniHTML(cur.draft.length, e ? 'e' : '')}</span><p class="q sm" style="margin:14px 0 4px"><b>これでいい？</b></p><p class="hint" style="margin-top:0">答えを見たあとは、書き直せません。</p><div class="row" style="justify-content:center"><button class="btn big" data-act="wtredo">書き直す</button><button class="btn main big" data-act="wtans">答えを見る</button></div></div>`;
+    paintMinis(box); return;
+  }
   const next = `<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="next" data-q="${q}">つぎへ</button></div>`;
   if (ty === 'k') {
     if (cur.step === 'q') {
-      box.innerHTML = `<div class="card">${head}<p class="q">${sentence(it, 'r')}</p><p class="hint">黄色のところを漢字で書こう。マスを押すと、大きなマスで書けます。1マスに1字。マスは「＋」で足せます。書いたら答えが見られます。</p><div class="pad" id="padbox-${q}"></div>${btns}</div>`;
-      R.pad = makePad($('#padbox-' + q), [...it.a].length, onCh, sentence(it, 'r'), 'k');
+      box.innerHTML = `<div class="card">${head}<p class="q">${sentence(it, 'r')}</p><p class="hint">黄色のところを漢字で書こう。マスを押すと、大きなマスで書けます。1マスに1字。マスは「＋」で足せます。${wrote}</p><div class="pad" id="padbox-${q}"></div>${btns}</div>`;
+      R.pad = makePad($('#padbox-' + q), [...it.a].length, onCh, sentence(it, 'r'), 'k'); if (cur.draft) R.pad.load(cur.draft);
     } else {
       box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans">${esc(it.a)}</p><p class="q">${sentence(it, 'a')}</p>${soCompareH(it.a, a)}<p class="note">声に出して読もう：「${esc(it.r)}」<br>○か×かは、おうちの人が見て決めます。とめ・はらいと、書き順もよく見てね。</p>${next}</div>`;
       paintMinis(box);
@@ -1453,8 +1461,8 @@ function renderRev(q, force) {
   } else {
     const say = 'speechSynthesis' in window ? `<button class="btn" data-act="say" data-q="${q}">発音を聞く</button>` : '';
     if (cur.step === 'q') {
-      box.innerHTML = `<div class="card">${head}<p class="q">${esc(it.r)}</p><p class="hint">英語で書こう。わくを押すと、大きなわくで書けます。書いたら答えが見られます。</p><div class="pad" id="padbox-${q}"></div>${btns}</div>`;
-      R.pad = makePad($('#padbox-' + q), 1, onCh, esc(it.r) + ' を英語で', 'e');
+      box.innerHTML = `<div class="card">${head}<p class="q">${esc(it.r)}</p><p class="hint">英語で書こう。わくを押すと、大きなわくで書けます。${wrote}</p><div class="pad" id="padbox-${q}"></div>${btns}</div>`;
+      R.pad = makePad($('#padbox-' + q), 1, onCh, esc(it.r) + ' を英語で', 'e'); if (cur.draft) R.pad.load(cur.draft);
     } else {
       if (q === 't') { // 週末テストの英単語：書いたあと、発音のテスト。言ってみるまで「つぎへ」は押せない。お手本は言ったあとに出る
         box.innerHTML = `<div class="card">${head}<p class="hint" style="margin-top:12px">答え</p><p class="ans en">${esc(it.a)}</p><p class="hint">${esc(it.r)}</p><p class="hint">きみの字：${mine(1)}</p><div class="card" style="background:var(--bg);border:3px solid var(--red);margin:10px 0"><b style="font-size:19px">つぎは発音のテスト</b><p class="hint" style="margin:4px 0 0">${cur.pr ? 'できたね！もう一度言ってもいいよ。' : '「言ってみる」を押して、この英語を声に出して言おう。'}</p>${pronPracH(it.id, cur.ans)}${cur.pr && say ? `<div class="row">${say}<span class="hint">お手本を聞いてみよう</span></div>` : ''}</div><p class="note">書きと発音の○か×かは、おうちの人が見て決めます。</p><div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="next" data-q="t"${cur.pr ? '' : ' disabled'}>${cur.pr ? 'つぎへ' : '発音をしてから つぎへ'}</button></div></div>`;
@@ -1468,7 +1476,7 @@ function renderRev(q, force) {
       } else if (cur.self === 'ng' && !cur.fixed) {
         box.innerHTML = `${ansTop}<p class="q sm" style="margin:12px 0 4px"><b>正しいつづりを見ながら、もう一度書こう</b></p><div class="pad" id="padbox-${q}"></div><div class="row" style="justify-content:center"><button class="btn" data-act="clear" data-q="${q}">ぜんぶ消す</button><button class="btn main big" data-act="efix" id="ksub-${q}" disabled>書けた</button></div></div>`;
         R.pad = makePad($('#padbox-' + q), 1, onCh, esc(it.a) + '（' + esc(it.r) + '）を見ながら', 'e');
-        return;
+        paintMinis(box); return; // 上の「きみの字」もかく
       } else {
         box.innerHTML = `${ansTop}${prBox(cur.self === 'ok' ? '合っていたね！つづりを見ながら「言ってみる」を押して、声に出して言おう。' : '書き直せたね！つづりを見ながら「言ってみる」を押して、声に出して言おう。')}<p class="note">○か×かは、おうちの人が見て決めます。</p>${next}</div>`;
       }
@@ -5109,9 +5117,19 @@ document.addEventListener('click', async e => {
     const R = RQ[b.dataset.q]; if (!R || !R.pad || !R.pad.full() || !R.cur) return;
     const it = S.items[R.cur.id], q = b.dataset.q, wm = wtMon();
     if (q === 't' && !wm) return;
-    const a = newAnswer(it, {sv:3, strokes: R.pad.boxes.map(bx => bx.map(s => s.slice())), ...(q === 't' ? {mode:'wk', wk:wm} : {})});
-    if (q !== 't') put('items', {...it, status:'wait'});
+    const strokes = R.pad.boxes.map(bx => bx.map(s => s.slice()));
+    if (q === 't') { R.cur = {id:it.id, step:'c', draft: strokes}; render(); toTop('#rev-t'); return; } // 週末テストは、答えの前に確かめる
+    const a = newAnswer(it, {sv:3, strokes});
+    put('items', {...it, status:'wait'});
     R.cur = {id:it.id, step:'a', ans:a.id}; render(); toTop('#rev-' + b.dataset.q);
+  } else if (act === 'wtredo') {
+    const c = RQ.t.cur; if (!c || c.step !== 'c') return;
+    c.step = 'q'; render(); toTop('#rev-t');
+  } else if (act === 'wtans') {
+    const c = RQ.t.cur, wm = wtMon(); if (!c || c.step !== 'c') return;
+    if (!wm || !dueOf('t').some(i => i.id === c.id)) { render(); return; } // 週末がおわった・ほかの端末で答えたとき
+    const a = newAnswer(S.items[c.id], {sv:3, strokes: c.draft, mode:'wk', wk:wm});
+    RQ.t.cur = {id:c.id, step:'a', ans:a.id}; render(); toTop('#rev-t');
   } else if (act === 'eself') {
     const R = RQ.e, c = R.cur; if (!c || c.step !== 'a') return;
     const v = b.dataset.v === 'ok' ? 'ok' : 'ng', a = c.ans && S.answers[c.ans];
@@ -5229,7 +5247,7 @@ window.addEventListener('hashchange', () => { render(); });
 document.addEventListener('toggle', e => { if (e.target.open) paintMinis(e.target); }, true);
 document.addEventListener('toggle', e => { if (e.target.id === 'pvdet') pvOpen = e.target.open; }, true);
 function padBusy() {
-  return ['k', 'e', 't', 'l', 'p'].some(q => RQ[q] && RQ[q].pad && RQ[q].pad.order.length) || kgPadBusy()
+  return ['k', 'e', 't', 'l', 'p'].some(q => RQ[q] && RQ[q].pad && RQ[q].pad.order.length) || !!(RQ.t.cur && RQ.t.cur.step === 'c') || kgPadBusy()
     || [MS.rev, MS.math, MS.mwt].some(s => s && s.step === 'q' && (s.vals.some(Boolean) || (s.txt || '').trim() || (s.pad && s.pad.order.length)));
 }
 document.addEventListener('visibilitychange', async () => {
@@ -5288,7 +5306,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261226-44" style="text-align:center;opacity:.6;margin:16px 0">12月26日の版44（英単語の大きなわくを横にスライドできるようにした。長いことばも、同じ大きさの字で最後まで書ける）</p>
+<p class="hint" id="ver" data-ver="20261226-44" style="text-align:center;opacity:.6;margin:16px 0">12月26日の版44（英単語の大きなわくを横にスライドできるようにした。週末テストは、答えを見る前に自分の字を見て書き直せる）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
