@@ -303,6 +303,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   </div>
   <section id="prsec" hidden><h2>れんしゅう <small>何回でも書けます</small></h2><div id="prac"></div></section>
   <div data-tab="m">
+   <section id="mwsec" hidden><h2>週末テスト <small>算数</small></h2><div id="mwt"></div></section>
    <h2>算数 <small>出し直しと、きょうの問題</small></h2>
    <div id="rev-m"></div>
    <div id="math"></div>
@@ -352,6 +353,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
      <p class="hint">1日の問題数は、週ごとの単元を選んだ週にも使います。文章題と説明する問題は、1回に1問ずつ入ります。説明する問題は答えを文で書くので、おうちの人が採点します。それ以外は数字で答えて、アプリが採点します。</p>
      <div class="row"><button class="btn main" id="savemath">保存する</button></div>
     </div>
+    <h2>週末テスト（算数） <small class="wtsub"></small></h2>
+    <div id="wtest-m"></div>
     <h2>算数の記録 <small>この1週間</small></h2>
     <div id="mathlog"></div>
    </div>
@@ -420,7 +423,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
     <div id="users"></div>
     <h2>そのほか</h2>
     <div class="card">
-     <p class="note" style="margin-top:0"><b>ルール</b><br>・ノルマは月〜金で、毎日のプリントと算数の問題です。<br>・その日のノルマと出し直しがおわったら、つぎの平日の分を先にやれます（金曜の分まで）。<br>・漢字・英単語の出し直しは、決まった日より前には出ません。<br>・覚える字は、漢字・英単語それぞれ1週間に10こまでです。<br>・週末テストは土曜から開きます。中身は、その週に覚えた字（10こ）と、先週のテストで○にならなかった字（繰り越し）です。英単語は書きと発音をテストします。<br>・週末テストでまちがえた字は、つぎの週のテストに繰り越し、つぎの月曜から出し直しにも入ります。<br>・「勉強しない日」にした平日は、ノルマ・覚える字・出し直しが出ません。その日の分は、つぎの勉強の日に出ます。</p>
+     <p class="note" style="margin-top:0"><b>ルール</b><br>・ノルマは月〜金で、毎日のプリントと算数の問題です。<br>・その日のノルマと出し直しがおわったら、つぎの平日の分を先にやれます（金曜の分まで）。<br>・漢字・英単語の出し直しは、決まった日より前には出ません。<br>・覚える字は、漢字・英単語それぞれ1週間に10こまでです。<br>・週末テストは土曜から開きます。中身は、その週に覚えた字（10こ）と、先週のテストで○にならなかった字（繰り越し）です。英単語は書きと発音をテストします。<br>・週末テストでまちがえた字は、つぎの週のテストに繰り越し、つぎの月曜から出し直しにも入ります。<br>・算数の週末テストは10問です。その週（月〜金）にやった算数から、まちがえた種類を多めに出します。まちがえた問題は、つぎの月曜から出し直しに入ります（漢字・英単語のような、テストへの繰り越しはありません）。<br>・「勉強しない日」にした平日は、ノルマ・覚える字・出し直しが出ません。その日の分は、つぎの勉強の日に出ます。</p>
     <div id="connset" hidden>
      <label>本番のつなぎ方</label>
      <p class="hint">この端末は、記録のスプレッドシートにつながっています。お子さんのスマホでは、下でコピーしたリンクを開くとつながります。リンクには合言葉が入っているので、家族の外には送らないでください。</p>
@@ -845,8 +848,9 @@ const answers = () => Object.values(S.answers);
 const setting = () => S.settings.main || {id:'main'};
 const prints = () => { const p = setting().prints; return Array.isArray(p) && p.length ? p : DEF_PRINTS; };
 const day = d => S.days['d' + d] || {id:'d' + d, d, prints:{}, memo:'', stamp:false};
-const dueList = () => isOff(today()) ? [] : items().filter(i => i.status === 'active' && i.due && i.due <= today()).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : a.id < b.id ? -1 : 1);
+const dueList = () => isOff(today()) ? [] : items().filter(i => i.status === 'active' && i.due && i.due <= today()).sort((a, b) => (b.lts || []).length && !(a.lts || []).length ? 1 : (a.lts || []).length && !(b.lts || []).length ? -1 : /* 算数の週末テストの×を先に出す */ a.due < b.due ? -1 : a.due > b.due ? 1 : a.id < b.id ? -1 : 1);
 const waiting = () => answers().filter(a => (a.strokes || a.txt) && !a.grade && !a.auto).sort((a, b) => a.t < b.t ? -1 : 1);
+const dueN_ = l => l.reduce((n, i) => n + Math.max(1, (i.lts || []).length), 0); // 出し直しの数（算数の週末テストの×は、1つの種類に何問か入ることがある）
 function advance(it, ok, base) {
   const n = {...it};
   if (ok) { if ((it.stage || 0) >= 2) { n.status = 'done'; n.stage = 3; n.due = ''; } else { n.status = 'active'; n.stage = (it.stage || 0) + 1; n.due = addDays(base, GAP[n.stage]); } }
@@ -1091,7 +1095,7 @@ function paintMinis(root) {
  1. ノルマは月〜金。中身は「毎日のプリント」と「算数の問題数」。
  2. その日のノルマと、その日の出し直しがおわったら、つぎの平日の分を先にやれる（その週の金曜まで）。
  3. 漢字・英単語の出し直しは、決まった日より前には出ない（先取りしても早まらない）。
- 4. 週末テストは土曜から。それより前には出ない。まちがえた字は、つぎの月曜から出し直しにもどる。 */
+ 4. 週末テストは土曜から（漢字・英単語・算数）。それより前には出ない。まちがえた字は、つぎの月曜から出し直しにもどる。 */
 const mathBase = () => { const s = mathSet(); return s.kinds.length ? s.n : 0; };
 const prDone = qd => prints().filter(x => day(qd).prints && day(qd).prints[x]).length;
 const quotaDone = qd => isOff(qd) || prDone(qd) >= prints().length && dailyDone(qd).length >= mathBase() && learnLeft(qd).length === 0 && kgDoneQ(qd);
@@ -1162,13 +1166,13 @@ function renderQuota() {
   $('#wtsec').hidden = !wm || TAB === 'm' || !wtItems(wm).some(i => i.type === TAB);
   $('#wtttl').textContent = TAB === 'e' ? '英単語（書き・発音）' : '漢字';
   if (wm) {
-    const all = wtItems(wm).length, left = wtLeft().length;
+    const nw = wtItems(wm).length, mw = mwN(mwMon()), all = nw + mw, left = wtLeft().length + mwLeft();
     const L = wtItems(wm), cs = wtCarry(wm), lk = L.filter(i => i.type === 'k').length, cn = L.filter(i => cs.has(i.id)).length;
-    box.innerHTML = `<div class="card quota"><b>週末はノルマはお休み</b><br>${all ? (left ? `週末テストが ${left} こ あります。` : '週末テストは おわり！') : '今週の週末テストはありません。'}${all ? `<br><span class="hint">漢字 ${lk} こ・英単語 ${all - lk} こ${cn ? `（うち先週から繰り越し ${cn} こ）` : ''}。英単語は書いたあと、発音もテストします。</span>` : ''}</div>`;
+    box.innerHTML = `<div class="card quota"><b>週末はノルマはお休み</b><br>${all ? (left ? `週末テストが ${left} こ あります。` : '週末テストは おわり！') : '今週の週末テストはありません。'}${all ? `<br><span class="hint">漢字 ${lk} こ・英単語 ${nw - lk} こ${cn ? `（うち先週から繰り越し ${cn} こ）` : ''}${mw ? `・算数 ${mw} 問` : ''}。${nw - lk ? '英単語は書いたあと、発音もテストします。' : ''}</span>` : ''}</div>`;
     return;
   }
   if (isOff(t)) { const nx = nextStudy(t); box.innerHTML = `<div class="card quota fin"><b>きょうは お休みの日</b><br>おうちの人が「勉強しない日」にしました。ノルマも出し直しもありません。<br><span class="hint">きょうの分は、つぎの勉強の日（${esc(jd(nx))}）に出ます。</span></div>`; return; }
-  const q = curQ(), act = activeQ(), nx = nextAhead(), base = mathBase(), dueN = dueList().length, fri = friOf(t);
+  const q = curQ(), act = activeQ(), nx = nextAhead(), base = mathBase(), dueN = dueN_(dueList()), fri = friOf(t);
   const line = qd => { const lf = learnFor(qd); return `${lf.length ? `覚える字 ${lf.length - learnLeft(qd).length}/${lf.length}　` : ''}プリント ${prDone(qd)}/${prints().length}${base ? `　算数 ${Math.min(dailyDone(qd).length, base)}/${base}` : ''}${kgN(qd) ? `　国語 ${kgN(qd) - kgLeft(qd)}/${kgN(qd)}` : ''}`; };
   let html;
   if (act && act !== t) html = `<b>${esc(jd(act))}の分を、先にやっています</b><br>${line(act)}`;
@@ -1326,7 +1330,7 @@ function setTab(v) {
 }
 function tabLeft(v) {
   const t = today(), qd = isRest(t) ? null : activeQ() || aheadLim();
-  if (v === 'm') { const act = activeQ(); return dueList().filter(i => i.type === 'm').length + (act ? Math.max(0, mathBase() - dailyDone(act).length) : 0); }
+  if (v === 'm') { const act = activeQ(); return dueN_(dueList().filter(i => i.type === 'm')) + (act ? Math.max(0, mathBase() - dailyDone(act).length) : 0) + mwLeft(); }
   if (v === 'k') return dueList().filter(i => i.type === 'k' || i.type === 'w').length + (qd ? learnLeft(qd).filter(i => i.type === 'k').length + kgLeft(qd) : 0) + wtLeft().filter(i => i.type === 'k').length;
   return dueList().filter(i => i.type === v).length + (qd ? learnLeft(qd).filter(i => i.type === v).length : 0) + wtLeft().filter(i => i.type === v).length;
 }
@@ -1341,7 +1345,7 @@ function renderSum() {
   const pd = qd ? prDone(qd) : 0;
   const myWait = waiting().length;
   const ms = mathSet(), mt = qd ? mathBase() : 0, md = qd ? dailyDone(qd).length : 0;
-  $('#sum').innerHTML = `<div><b>${qd ? pd + '/' + p.length : '－'}</b><span>プリント</span></div><div><b>${dueList().length}</b><span>出し直し のこり</span></div><div><b>${ms.kinds.length && qd ? Math.min(md, mt) + '/' + mt : '－'}</b><span>算数</span></div><div><b>${myWait}</b><span>採点を待っている</span></div>`;
+  $('#sum').innerHTML = `<div><b>${qd ? pd + '/' + p.length : '－'}</b><span>プリント</span></div><div><b>${dueN_(dueList())}</b><span>出し直し のこり</span></div><div><b>${ms.kinds.length && qd ? Math.min(md, mt) + '/' + mt : '－'}</b><span>算数</span></div><div><b>${myWait}</b><span>採点を待っている</span></div>`;
   $('#stampmsg').innerHTML = d.stamp ? '<p class="stamp"><i>花</i>おうちの人がかくにんしました</p>' : '';
 }
 function renderPrints() {
@@ -1369,12 +1373,12 @@ function renderRev(q, force) {
     return;
   }
   const it = S.items[cur.id], ty = q === 't' ? it.type : q;
-  const left = dueOf(q).filter(i => i.id !== it.id).length;
+  const left = q === 'm' ? dueN_(dueOf(q)) - (cur.step === 'q' ? 1 : 0) : dueOf(q).filter(i => i.id !== it.id).length;
   const wmT = q === 't' ? wtMon() : null;
   const head = q === 't' ? `<div class="row"><span class="tag">週末テスト・${it.type === 'e' ? '英単語（書き・発音）' : '漢字'}</span>${wmT && wtCarry(wmT).has(it.id) ? '<span class="ttag">先週から繰り越し</span>' : ''}<span class="hint" style="margin:0">あと ${left} こ</span></div>`
-    : `<div class="row"><span class="tag">${q === 'k' ? '漢字' : q === 'e' ? '英単語' : '出し直し・' + esc(mkName(it))}</span><span class="tag g">${esc(STAGE[Math.min(it.stage || 0, 2)])}</span><span class="hint" style="margin:0">あと ${left} こ</span></div>`;
+    : `<div class="row"><span class="tag">${q === 'k' ? '漢字' : q === 'e' ? '英単語' : '出し直し・' + esc(mkName(it))}</span><span class="tag g">${q === 'm' && (it.lts || []).length ? '週末テストの×' : esc(STAGE[Math.min(it.stage || 0, 2)])}</span><span class="hint" style="margin:0">あと ${left} こ</span></div>`;
   if (q === 'm') {
-    if (!cur.ms) cur.ms = it.kind === 'custom' ? customMS(it) : newMS(Number.isInteger(it.lt) ? [it.kind, it.lt] : it.kind, 'rev');
+    if (!cur.ms) cur.ms = it.kind === 'custom' ? customMS(it) : (it.lts || []).length ? msOf(genLike(it.kind, it.lts[0]) || genMath(it.kind), 'rev') : newMS(Number.isInteger(it.lt) ? [it.kind, it.lt] : it.kind, 'rev');
     MS.rev = cur.ms;
     box.innerHTML = mathCardH('rev', head); mountMath('rev', box); return;
   }
@@ -1705,7 +1709,7 @@ async function switchUser(id) {
   if (tsuikaBusy) { try { await tsuikaBusy; } catch (e) {} }
   try { await Promise.all(Object.values(chain)); } catch (e) {} // 前の人の保存がおわってから
   UID = id; usersDirty = false;
-  resetRev(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; sel.clear(); wuWeek = ''; wuDirty = false; mathDirty = false;
+  resetRev(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; MS.mwt = null; mwKey = ''; mathKey = ''; sel.clear(); wuWeek = ''; wuDirty = false; mathDirty = false;
   $('#load').hidden = false; $('#load').textContent = '読みこみ中…';
   try { await loadAll(); } catch (x) { toast('読みこめませんでした。「最新にする」を押してください'); }
   kgApply(); await withTimeout(importTsuika(), 5000); kgKeys(); ensureMath();
@@ -1753,7 +1757,7 @@ async function wipeMe() {
   let n = 0, bad = 0;
   for (const [c, id] of ids) { if (meU().id !== u.id) break; try { await rdel(c, id); n++; } catch (e) { bad++; } if (n % 25 === 0) toast('消しています… ' + n + ' / ' + ids.length); }
   try { await loadAll(); } catch (e) {}
-  resetRev(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; sel.clear();
+  resetRev(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; MS.mwt = null; mwKey = ''; mathKey = ''; sel.clear();
   kgApply(); await withTimeout(importTsuika(), 5000); kgKeys(); ensureMath(); render();
   toast(bad ? '消せなかった記録が ' + bad + ' こあります。もう一度押してください' : 'おためしの記録を消しました');
 }
@@ -2073,12 +2077,12 @@ function renderOya() {
   W.forEach(a => { const it = S.items[a.item]; if (it && it.type === 'k') soFetch(it.a); });
 
   const t = today(), d = day(t), p = prints();
-  const ta = answers().filter(a => a.d === t && !['daily', 'extra', 'wk', 'learn', 'kd', 'kw'].includes(a.mode) && !(a.mode === 'kwr' && a.part === 'k'));
+  const ta = answers().filter(a => a.d === t && !['daily', 'extra', 'wk', 'mwk', 'learn', 'kd', 'kw'].includes(a.mode) && !(a.mode === 'kwr' && a.part === 'k'));
   const mset = mathSet(), tm = answers().filter(a => a.d === t && (a.mode === 'daily' || a.mode === 'extra'));
   const aheadTxt = !isWE(t) && day(t).ahead && day(t).ahead > t ? `<p class="hint">${esc(jd(day(t).ahead))}の分まで先にやっています。</p>` : '';
   const hiN = answers().filter(a => a.d === t && a.type === 'm' && a.hint).length, enW = enWordsOn(t);
   const okN = ta.filter(a => resultOf(a) === 'ok').length, ngN = ta.filter(a => resultOf(a) === 'ng').length, wN = ta.filter(a => !resultOf(a)).length;
-  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : isOff(t) ? 'きょうは「勉強しない日」です。ノルマ・覚える字・出し直しは出ていません。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueList().length}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${(() => { const ks = kgSetFor(t); if (!ks) return ''; const n = 3 + ks.w.length, l = kgLeft(t); const kc = answers().filter(a => a.mode === 'kw' && a.set === ks.id && a.part === 'c'); return `<p>国語（読解とことば）：${n - l} / ${n} 問${kc.length ? `　ことばの選ぶ問題 ○ ${kc.filter(a => a.auto === 'ok').length} / ${kc.length}` : ''}<br><span class="hint">読解「${esc(ks.d.title)}」</span></p>`; })()}${hiN ? `<p>ヒントを見た算数：${hiN} 問（下の「算数の記録」に印があります）</p>` : ''}${enW.length ? `<p>英単語の発音チェック：${enW.filter(i => pronOf(t, i.id)).length} / ${enW.length} 語<br><span class="hint en">${enW.map(i => `<span style="margin-right:12px;white-space:nowrap">${pronOf(t, i.id) ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(i.a)}${pvOf(t, i.id) ? '（' + esc(pvTxt(pvOf(t, i.id))) + '）' : ''}</span>`).join('')}</span></p>` : ''}${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
+  $('#today').innerHTML = `<div class="card"><p style="margin-top:0">${isWE(t) ? '週末はノルマはお休みです。' : isOff(t) ? 'きょうは「勉強しない日」です。ノルマ・覚える字・出し直しは出ていません。' : p.map(x => `<span style="margin-right:14px">${d.prints && d.prints[x] ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(x)}</span>`).join('')}</p>${aheadTxt}<p>出し直し：○ ${okN}　× ${ngN}　採点待ち ${wN}　のこり ${dueN_(dueList())}</p><p>きょう解いた算数：${tm.length} 問　○ ${tm.filter(a => resultOf(a) === 'ok').length}　× ${tm.filter(a => resultOf(a) === 'ng').length}${tm.some(a => !resultOf(a)) ? '　採点待ち ' + tm.filter(a => !resultOf(a)).length : ''}</p>${(() => { const ks = kgSetFor(t); if (!ks) return ''; const n = 3 + ks.w.length, l = kgLeft(t); const kc = answers().filter(a => a.mode === 'kw' && a.set === ks.id && a.part === 'c'); return `<p>国語（読解とことば）：${n - l} / ${n} 問${kc.length ? `　ことばの選ぶ問題 ○ ${kc.filter(a => a.auto === 'ok').length} / ${kc.length}` : ''}<br><span class="hint">読解「${esc(ks.d.title)}」</span></p>`; })()}${(() => { const l = answers().filter(a => a.d === t && a.mode === 'mwk'); return l.length ? `<p>算数の週末テスト：${l.length} 問　○ ${l.filter(a => resultOf(a) === 'ok').length}　× ${l.filter(a => resultOf(a) === 'ng').length}（くわしくは「算数」のタブ）</p>` : ''; })()}${hiN ? `<p>ヒントを見た算数：${hiN} 問（下の「算数の記録」に印があります）</p>` : ''}${enW.length ? `<p>英単語の発音チェック：${enW.filter(i => pronOf(t, i.id)).length} / ${enW.length} 語<br><span class="hint en">${enW.map(i => `<span style="margin-right:12px;white-space:nowrap">${pronOf(t, i.id) ? '<b style="color:var(--red)">○</b>' : '<b style="color:var(--sub)">－</b>'} ${esc(i.a)}${pvOf(t, i.id) ? '（' + esc(pvTxt(pvOf(t, i.id))) + '）' : ''}</span>`).join('')}</span></p>` : ''}${d.memo ? `<p class="hint">メモ：${esc(d.memo)}</p>` : ''}<button class="btn ${d.stamp ? 'red' : 'main'}" data-act="stamp">${d.stamp ? 'はなまるを取り消す' : 'かくにんした（はなまる）'}</button></div>`;
 
   {
     const wm = monOf(t), sat = addDays(wm, 5), byItem = {};
@@ -2098,12 +2102,13 @@ function renderOya() {
   const wmon = monOf(t);
   for (let i = 0; i < 7; i++) {
     const dd = addDays(wmon, i), dy = day(dd), we = i >= 5;
-    const as = answers().filter(a => a.d === dd && !['daily', 'extra', 'wk', 'learn', 'kd', 'kw'].includes(a.mode) && !(a.mode === 'kwr' && a.part === 'k'));
+    const as = answers().filter(a => a.d === dd && !['daily', 'extra', 'wk', 'mwk', 'learn', 'kd', 'kw'].includes(a.mode) && !(a.mode === 'kwr' && a.part === 'k'));
     const mm = dailyDone(dd), wt = answers().filter(a => a.d === dd && a.mode === 'wk');
     const o = as.filter(a => resultOf(a) === 'ok').length, x = as.filter(a => resultOf(a) === 'ng').length, w = as.filter(a => !resultOf(a)).length;
     const pd = prDone(dd), early = p.some(q => typeof (dy.prints || {})[q] === 'string' && dy.prints[q] < dd) || mm.some(a => a.d < dd);
     const fut = dd > t;
-    const quota = we ? (wt.length ? `テスト ${wt.length}こ` : '－') : isOff(dd) ? '<span class="tag g" style="font-size:13px;padding:0 8px">お休み</span>' : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${(() => { const ks = kgSetFor(dd); if (!ks) return ''; const n = 3 + ks.w.length, l = kgLeft(dd); return l ? `　国語${n - l}/${n}` : '　国語○'; })()}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
+    const mk = answers().filter(a => a.d === dd && a.mode === 'mwk');
+    const quota = we ? (wt.length || mk.length ? `テスト ${[wt.length ? wt.length + 'こ' : '', mk.length ? `算数${mk.length}問（○${mk.filter(a => resultOf(a) === 'ok').length}）` : ''].filter(Boolean).join('・')}` : '－') : isOff(dd) ? '<span class="tag g" style="font-size:13px;padding:0 8px">お休み</span>' : `${pd}/${p.length}　${mathBase() ? (mm.length >= mathBase() ? '算数○' : `算数${mm.length}/${mathBase()}`) : ''}${(() => { const ks = kgSetFor(dd); if (!ks) return ''; const n = 3 + ks.w.length, l = kgLeft(dd); return l ? `　国語${n - l}/${n}` : '　国語○'; })()}${early ? ' <span class="tag" style="font-size:12px;padding:0 6px">先</span>' : ''}`;
     rows += `<tr${fut ? ' style="opacity:.6"' : ''}><td>${esc(jd(dd))}</td><td>${fut && !early && !pd && !mm.length && !isOff(dd) ? '－' : quota}</td><td>${as.length ? `○${o} ×${x}${w ? ' 待' + w : ''}` : '－'}</td><td>${(() => { const ew = enWordsOn(dd); return ew.length ? ew.filter(i => pronOf(dd, i.id)).length + '/' + ew.length : '－'; })()}</td><td>${dy.stamp ? '<span style="color:var(--red)">花</span>' : ''}</td></tr>`;
   }
   renderPvTab();
@@ -2114,7 +2119,8 @@ function renderOya() {
   { const kl = $('#kglog'); if (kl) kl.innerHTML = kgLogH(); }
   renderOff();
   const ml = answers().filter(a => a.type === 'm' && a.p && a.d >= addDays(t, -6)).sort((x, y) => x.t < y.t ? 1 : -1).slice(0, 40);
-  $('#mathlog').innerHTML = ml.length ? `<div class="list">${ml.map(a => { const r = resultOf(a); return `<div class="it"><span class="m" style="flex:none">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'daily' || a.mode === 'extra' ? 'g' : ''}">${a.mode === 'daily' ? (a.qd && a.qd !== a.d ? jd(a.qd) + 'の分' : 'ノルマ') : a.mode === 'extra' ? 'おまけ' : '出し直し'}</span>${hintTagH(a)}<span class="mq">${probH(a.p)}</span><span>${a.res ? 'こたえ ' + resH(a.p, a.res) : a.txt != null ? 'こたえ「' + esc((x => x.length > 40 ? x.slice(0, 40) + '…' : x)(a.txt.replace(/\s+/g, ' '))) + '」' : '手書き'}</span><b style="color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : r === 'ng' ? '×' : '採点待ち'}</b>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}${a.strokes && (a.res || a.txt != null) ? `<details><summary>メモを見る</summary><span class="big-mini" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || 'm')}</span></details>` : ''}</div>`; }).join('')}</div>` : '<p class="hint">まだありません。</p>';
+  $('#mathlog').innerHTML = ml.length ? `<div class="list">${ml.map(a => { const r = resultOf(a); return `<div class="it"><span class="m" style="flex:none">${esc(jd(a.d))}</span><span class="tag ${a.mode === 'daily' || a.mode === 'extra' ? 'g' : ''}">${a.mode === 'daily' ? (a.qd && a.qd !== a.d ? jd(a.qd) + 'の分' : 'ノルマ') : a.mode === 'extra' ? 'おまけ' : a.mode === 'mwk' ? '週末テスト' : '出し直し'}</span>${hintTagH(a)}<span class="mq">${probH(a.p)}</span><span>${a.res ? 'こたえ ' + resH(a.p, a.res) : a.txt != null ? 'こたえ「' + esc((x => x.length > 40 ? x.slice(0, 40) + '…' : x)(a.txt.replace(/\s+/g, ' '))) + '」' : '手書き'}</span><b style="color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : r === 'ng' ? '×' : '採点待ち'}</b>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}${a.strokes && (a.res || a.txt != null) ? `<details><summary>メモを見る</summary><span class="big-mini" data-sv="3" data-strokes="${esc(JSON.stringify(a.strokes))}">${miniHTML(a.strokes.length, a.pk || 'm')}</span></details>` : ''}</div>`; }).join('')}</div>` : '<p class="hint">まだありません。</p>';
+  $('#wtest-m').innerHTML = mwOyaH();
   if (!mathDirty) { const ms = mathMain(); $('#setmath').innerHTML = setMathH(ms.kinds); $('#setmathn').value = String(ms.n); }
 
   const cnt = {};
@@ -4373,7 +4379,7 @@ function hintOf(p) {
   return null;
 }
 function hintAreaH(c) {
-  const s = MS[c]; if (!s) return '';
+  const s = MS[c]; if (!s || s.mode === 'mwk') return ''; // 週末テストではヒントを出さない
   const h = hintOf(s.p); if (!h) return '';
   const lv = s.hint || 0, more = lv === 0 || (lv === 1 && h[1]);
   return `<div class="hintbox" id="hb-${c}">${lv >= 1 ? `<p>ヒント：${h[0]}</p>` : ''}${lv >= 2 && h[1] ? `<p class="hl2">${h[1]}</p>` : ''}${more ? `<button type="button" class="btn hbtn" data-act="mhint" data-c="${c}">${lv ? 'もっとヒント' : 'ヒント'}</button>` : ''}</div>`;
@@ -4437,8 +4443,9 @@ function judge(p, v) {
   }
   return ['empty'];
 }
-const MS = {rev: null, math: null};
-function newMS(k, mode, no) { const p = Array.isArray(k) ? genMath(k[0], k[1]) : genMath(k); return {p, mode, no, vals: [], focus: mathAns(p).f === 'mix' ? 1 : 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
+const MS = {rev: null, math: null, mwt: null};
+function newMS(k, mode, no) { return msOf(Array.isArray(k) ? genMath(k[0], k[1]) : genMath(k), mode, no); }
+function msOf(p, mode, no) { return {p, mode, no, vals: [], focus: mathAns(p).f === 'mix' ? 1 : 0, step: 'q', seq: Math.random().toString(36).slice(2, 8)}; }
 function nFields(p) { return {fr: 2, tsu: 4, mix: 3, dec: 1, qr: 2, buai: 3, hand: 0, net: 0}[mathAns(p).f]; }
 function fieldsH(c) {
   const s = MS[c], A = mathAns(s.p), v = s.vals;
@@ -4466,7 +4473,7 @@ function mathCardH(c, head) {
   const next = `${a.hint ? `<p class="hint">ヒントを見て といたね。わからなかったところは、解説プリントでもう一度読もう。</p>` : ''}<div class="row" style="justify-content:flex-end"><button class="btn main big" data-act="mnext" data-c="${c}">つぎへ</button></div>`;
   if (hand) return `<div class="card mres">${head}<p class="rk" style="color:var(--ink)">書けたね！<br><small style="font-size:17px">○か×かは、おうちの人が見て決めます</small></p>${q}<p class="hint">きみの答え</p>${a.txt != null ? ansTxtH(a.txt) + (strokes ? '<p class="hint">きみのメモ</p>' + strokes : '') : strokes}<p class="hint">答えの例</p><p class="q sm">${ansH(p)}</p><p class="note">${explH(p)}</p>${next}</div>`;
   const ok = a.auto === 'ok';
-  return `<div class="card mres">${head}<p class="rk ${ok ? 'ok' : 'ng'}">${ok ? '<b>○</b>せいかい！' : '<b>×</b>ざんねん<br><small style="font-size:17px">あした、にた問題がもう一度出ます</small>'}</p>${q}<p>きみの答え：<span style="font:600 26px 'Klee One',serif">${resH(p, a.res || [])}</span></p>${ok ? '' : `<p class="hint">正しい答え</p><p class="ans" style="font-size:44px">${ansH(p)}</p>`}<p class="note">${explH(p)}</p>${strokes ? '<p class="hint">きみのメモ</p>' + strokes : ''}${next}</div>`;
+  return `<div class="card mres">${head}<p class="rk ${ok ? 'ok' : 'ng'}">${ok ? '<b>○</b>せいかい！' : `<b>×</b>ざんねん<br><small style="font-size:17px">${s.mode === 'mwk' ? '来週' : 'あした'}、にた問題がもう一度出ます</small>`}</p>${q}<p>きみの答え：<span style="font:600 26px 'Klee One',serif">${resH(p, a.res || [])}</span></p>${ok ? '' : `<p class="hint">正しい答え</p><p class="ans" style="font-size:44px">${ansH(p)}</p>`}<p class="note">${explH(p)}</p>${strokes ? '<p class="hint">きみのメモ</p>' + strokes : ''}${next}</div>`;
 }
 function mountMath(c, root) {
   const s = MS[c]; if (!s) return;
@@ -4494,13 +4501,19 @@ function mathDone(c, r) {
   const it = s.p.k === 'custom' ? S.items[s.p.id] : S.items['m-' + s.p.k];
   let strokes = s.pad && s.pad.boxes.some(b => b.length) ? s.pad.boxes.map(b => b.map(x => x.slice())) : null;
   if (strokes) { while (strokes.length > 1 && !strokes[strokes.length - 1].length) strokes.pop(); strokes = fitSize(strokes); }
-  const extra = {mode: s.mode, p: s.p, pk: s.pad ? s.pad.kind : '', ...(s.mode === 'daily' && s.qd ? {qd: s.qd} : {}), ...(s.hint ? {hint: s.hint} : {})};
+  const extra = {mode: s.mode, p: s.p, pk: s.pad ? s.pad.kind : '', ...(s.mode === 'daily' && s.qd ? {qd: s.qd} : {}), ...(s.mode === 'mwk' ? {wk: s.wk, wi: s.wi} : {}), ...(s.hint ? {hint: s.hint} : {})};
   if (r) Object.assign(extra, {res: s.vals.slice(), auto: r});
   else if (mathAns(s.p).f === 'hand') extra.txt = (s.txt || '').trim().slice(0, 2000);
   if (strokes) Object.assign(extra, {sv: 3, strokes});
   const a = newAnswer(it, extra);
   const lt = o => (r === 'ng' && s.p.k !== 'custom' && Number.isInteger(s.p.t) ? {...o, lt: s.p.t} : o); // まちがえた形を覚えて、出し直しで同じ形を出す
-  if (r) { if (s.mode === 'rev') put('items', lt(advance(it, r === 'ok', today()))); else if (r === 'ng') put('items', lt(advance(it, false, today()))); }
+  const ls = it.lts || []; // 週末テストの×で、まだ出していない形（mwMiss）
+  if (s.mode === 'mwk') { if (r === 'ng') put('items', mwMiss(it, s.p, s.wk)); }
+  else if (r && ls.length && s.p.k !== 'custom') {
+    if (s.mode === 'rev') { const n = lt({...it, lts: ls.slice(1), ltx: it.ltx || r === 'ng' ? 1 : 0}); put('items', n.lts.length ? n : {...advance(n, !n.ltx, today()), ltx: 0}); } // ぜんぶ出すまで同じ日。1つでも×なら、つぎの日にもう一度
+    else if (r === 'ng') put('items', lt({...it, ltx: 1})); // 毎日の算数の×は、週末テストの×がおわったつぎの日に出す（二重にしない）
+  }
+  else if (r) { if (s.mode === 'rev') put('items', lt(advance(it, r === 'ok', today()))); else if (r === 'ng') put('items', lt(advance(it, false, today()))); }
   else if (s.mode === 'rev') put('items', {...it, status: 'wait'});
   s.step = 'a'; s.ans = a.id;
   if (s.pad && s.pad.ro) s.pad.ro.disconnect();
@@ -4546,6 +4559,87 @@ function renderMath(force) {
   const head = `<div class="row"><span class="tag">${esc(MK[s.p.k][0])}</span>${s.mode === 'daily' && s.qd !== t ? `<span class="tag g">${esc(jd(s.qd))}の分</span>` : s.mode === 'extra' ? '<span class="tag g">おまけ</span>' : ''}<span class="hint" style="margin:0">${s.no} / ${s.target} 問目</span></div>${set.focus && s.mode !== 'rev' ? `<p class="hint" style="margin:4px 0 0">まちがえたところの重点練習（${esc(set.focus.src || '')}）</p>` : ''}${set.week && s.mode !== 'rev' ? `<p class="hint" style="margin:4px 0 0">今週の単元：${weekPick(set.week).filter(u => MU_BY[u]).map(u => esc(muName(u))).join('・')}</p>` : ''}`;
   box.innerHTML = mathCardH('math', head);
   mountMath('math', box);
+}
+/* ---------- 算数の週末テスト（版42） ----------
+ 本人 12/26：その週にやった単元から10問、まちがえた種類を多めに、×の問題は次の週にもう一度出す。
+ ・土日に算数のタブに出る。「はじめる」を押したときに10問を作り、settings の 'mwt' {mon, qs:[問題…]} に保存する。
+   だから、とちゅうで閉じても、ほかの端末で開いても、同じ10問のつづきから出る。次の週は上書き（終わった分は answers に問題ごと残る）。
+ ・えらび方（mwPick）：月〜金に解いた算数の「種類＋形（p.t）」から。まちがえた形を先に（7問まで）、つぎに解いた種類を1問ずつ、のこりは×の多い形ほど出やすく。数字は新しく作る。
+   解いた算数が MW_N 問より少ない週は、その週に出す予定だった算数（重点練習・週ごとの単元・いつもの問題）も足す。算数を出していない人・何もない週はテストなし。
+ ・文で答える問題（説明する問題・写真から入れた問題）は入れない。10問ともその場で○×が出る。ヒントは出さない。
+ ・答えは answers に mode 'mwk'（漢字・英単語の 'wk' とは別）、wk＝その週の月曜、wi＝何問目か。
+ ・×は、その種類の出し直し（items の m-種類）につぎの月曜から入れる。同じ種類で何問か×なら、形を lts にならべて1つずつ出す。
+   もう出し直しに入っている種類は、その行にまとめる（行はふえないので、二重に出ない）。 */
+const MW_N = 10;
+const mwMon = () => { const m = wtMon(); return m && m >= WK_RULE ? m : null; };
+const mwRow = mon => { const r = S.settings.mwt; return mon && r && r.mon === mon && Array.isArray(r.qs) && r.qs.length ? r : null; };
+const mwDone = mon => answers().filter(a => a.mode === 'mwk' && a.wk === mon).sort((a, b) => a.wi - b.wi || (a.t < b.t ? -1 : 1));
+const mwN = mon => { if (!mon) return 0; const r = mwRow(mon); return r ? r.qs.length : mwForms(mon).length ? MW_N : 0; };
+const mwLeft = () => { const m = mwMon(); return m ? Math.max(0, mwN(m) - new Set(mwDone(m).map(a => a.wi)).size) : 0; };
+function genLike(k, t) { // 種類 k の、形が t の問題（形がない種類は t なし）。文で答える問題は作らない
+  for (let g = 0; g < 400; g++) { const p = genMath(k, Number.isInteger(t) ? t : undefined); if (p && p.k === k && (!Number.isInteger(t) || p.t === t) && mathAns(p).f !== 'hand') return p; }
+  return null;
+}
+function mwForms(mon) {
+  const fri = addDays(mon, 4), F = {}, ok = k => MK[k] && k !== 'setsu';
+  const add = (k, t) => { const id = k + ':' + (Number.isInteger(t) ? t : ''); return F[id] = F[id] || {k, t: Number.isInteger(t) ? t : null, n: 0, ng: 0}; };
+  const as = answers().filter(a => a.type === 'm' && a.p && ok(a.p.k) && a.d >= mon && a.d <= fri);
+  as.forEach(a => { const f = add(a.p.k, a.p.t); f.n++; if (resultOf(a) === 'ng') f.ng++; });
+  if (as.length < MW_N) for (let d = mon; d <= fri; d = addDays(d, 1)) { if (isOff(d)) continue; const m = mathSet(d); if (m.focus) m.focus.p.forEach(x => { if (Array.isArray(x) && ok(x[0])) add(x[0], x[1]); }); else m.kinds.forEach(k => { if (ok(k) && !Object.values(F).some(f => f.k === k)) add(k, null); }); }
+  return Object.values(F);
+}
+function mwPick(mon) {
+  const mix = l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = ri(0, i); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  const F = mix(mwForms(mon)), cnt = new Map(), qs = [], seen = new Set(answers().filter(a => a.p && a.d >= mon).map(a => JSON.stringify(a.p)));
+  const add = f => {
+    let p = null, s = '';
+    for (let g = 0; g < 30; g++) { const x = genLike(f.k, f.t); if (!x) break; p = x; s = JSON.stringify(x); if (!seen.has(s)) break; }
+    cnt.set(f, (cnt.get(f) || 0) + 1); if (!p) { cnt.set(f, 99); return; }
+    seen.add(s); qs.push(p);
+  };
+  F.filter(f => f.ng).sort((a, b) => b.ng - a.ng).slice(0, 7).forEach(add); // まちがえた形
+  F.filter(f => f.n).forEach(f => { if (qs.length < MW_N && !qs.some(p => p.k === f.k)) add(f); }); // 解いた種類はどれも1問は出す
+  for (let g = 0; g < 200 && qs.length < MW_N && F.length; g++) {
+    const W = F.map(f => (1 + 3 * f.ng) / Math.pow(1 + (cnt.get(f) || 0), 3)); let r = Math.random() * W.reduce((a, b) => a + b, 0), i = 0;
+    while (i < F.length - 1 && (r -= W[i]) >= 0) i++;
+    add(F[i]);
+  }
+  return mix(qs);
+}
+function mwMiss(it, p, wk) {
+  const t = Number.isInteger(p.t) ? p.t : null, act = it.status === 'active';
+  const l = act && (it.lts || []).length ? it.lts.slice() : act && !(it.stage || 0) ? [Number.isInteger(it.lt) ? it.lt : null] : []; // もう出し直しに入っていた形もいっしょに
+  if (!l.includes(t)) l.push(t);
+  return {...it, status: 'active', stage: 0, due: addDays(wk, 7), lts: l, ltx: act && it.ltx ? 1 : 0};
+}
+let mwKey = '';
+function renderMwt(force) {
+  const box = $('#mwt'), mon = mwMon(), n = mwN(mon), t = today();
+  $('#mwsec').hidden = !n; if (!n) { box.innerHTML = ''; mwKey = ''; MS.mwt = null; return; }
+  const row = mwRow(mon), dn = mwDone(mon), did = new Set(dn.map(a => a.wi));
+  let s = MS.mwt;
+  if (s && (!row || s.wk !== mon || s.day !== t || (s.step === 'q' && (did.has(s.wi) || JSON.stringify(row.qs[s.wi]) !== JSON.stringify(s.p))))) s = MS.mwt = null;
+  if (!s && row) { const i = row.qs.findIndex((p, j) => !did.has(j)); if (i >= 0) s = MS.mwt = Object.assign(msOf(row.qs[i], 'mwk', i + 1), {wk: mon, wi: i, day: t}); }
+  const key = s ? 'q:' + s.seq + ':' + s.step : 'n:' + mon + ':' + n + ':' + dn.length + ':' + !!row;
+  if (!force && key === mwKey) return;
+  mwKey = key;
+  if (!row) { box.innerHTML = `<div class="card"><p style="margin-top:0"><b>${n} 問のテストです。</b></p><p class="hint">今週やった算数から出ます。まちがえた種類は多めです。ヒントはありません。とちゅうで閉じても、つづきからできます。</p><div class="row" style="justify-content:center"><button class="btn main big" data-act="mwgo">はじめる</button></div></div>`; return; }
+  if (!s) {
+    const ok = dn.filter(a => resultOf(a) === 'ok').length;
+    box.innerHTML = `<div class="card done">算数の週末テストは おわり！おつかれさま<br><b style="font-size:28px">○ ${ok} / ${n} 問</b>${ok < n ? '<br><span class="hint">×の問題は、来週の月曜から、にた問題がもう一度出ます</span>' : '<br><span class="hint">ぜんぶ せいかい！</span>'}</div>`; return;
+  }
+  box.innerHTML = mathCardH('mwt', `<div class="row"><span class="tag">週末テスト・${esc(MK[s.p.k][0])}</span><span class="hint" style="margin:0">${s.no} / ${n} 問目</span></div>`);
+  mountMath('mwt', box);
+}
+function mwListH(L) { return `<div class="list">${L.map(a => { const r = resultOf(a); return `<div class="it"><b style="flex:none;color:${r === 'ok' ? 'var(--red)' : 'var(--sub)'}">${r === 'ok' ? '○' : '×'}</b><span class="tag g">${esc((MK[a.p.k] || [''])[0])}</span><span class="mq">${probH(a.p)}</span><span>こたえ ${resH(a.p, a.res || [])}</span>${r === 'ng' ? `<span class="m">正しくは ${ansH(a.p)}</span>` : ''}</div>`; }).join('')}</div>`; }
+function mwOyaH() { // おうちの人の画面（算数）
+  const t = today(), mon = monOf(t), sat = addDays(mon, 5), byW = {};
+  answers().forEach(a => { if (a.mode === 'mwk') (byW[a.wk] = byW[a.wk] || []).push(a); });
+  Object.values(byW).forEach(l => l.sort((a, b) => a.wi - b.wi));
+  const okN = l => l.filter(a => resultOf(a) === 'ok').length, L = byW[mon] || [];
+  const now = t < sat ? '土曜から開きます。' : !mwN(mon) ? '今週の算数の週末テストはありません。' : !L.length ? 'まだやっていません。' : `${L.length} / ${mwN(mon)} 問やりました。<b>○ ${okN(L)}　× ${L.length - okN(L)}</b>`;
+  const old = Object.keys(byW).filter(w => w < mon).sort().reverse().slice(0, 8);
+  return `<div class="card"><p style="margin-top:0">${now}</p>${L.length ? mwListH(L) : ''}${old.map(w => `<details><summary>${esc(jd(addDays(w, 5)))}のテスト　○ ${okN(byW[w])} / ${byW[w].length} 問</summary>${mwListH(byW[w])}</details>`).join('')}<p class="hint" style="margin-bottom:0">その週（月〜金）にやった算数から10問、まちがえた種類を多めに出します。アプリが採点します。×の問題は、つぎの月曜から出し直しに入ります。文で答える問題は出ません。</p></div>`;
 }
 function mathKey_(c, k) {
   const s = MS[c]; if (!s || s.step !== 'q') return;
@@ -4871,7 +4965,7 @@ function render() {
   $('#v-kyou').hidden = v !== 'kyou'; $('#v-oya').hidden = v !== 'oya';
   $('#n-kyou').setAttribute('aria-current', v === 'kyou' ? 'page' : 'false');
   $('#n-oya').setAttribute('aria-current', v === 'oya' ? 'page' : 'false');
-  if (v === 'kyou') { renderTabs(); renderSum(); renderQuota(); renderLearn(); renderSaki(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMath(); renderKG(); }
+  if (v === 'kyou') { renderTabs(); renderSum(); renderQuota(); renderLearn(); renderSaki(); renderPrints(); renderReview(); renderPron(); renderPvTab(); renderPrac(); renderMwt(); renderMath(); renderKG(); }
   else renderOya();
 }
 
@@ -4918,9 +5012,10 @@ document.addEventListener('click', async e => {
     } else if (!(s.txt || '').trim()) { const ta = document.getElementById('mtxt-' + c); if (ta) ta.focus(); return; }
     const a = mathDone(c, r);
     if (c === 'rev' && RQ.m.cur) { RQ.m.cur.step = 'a'; RQ.m.cur.ans = a.id; }
-    render(); toTop(c === 'rev' ? '#rev-m' : '#math');
+    render(); toTop(c === 'rev' ? '#rev-m' : c === 'mwt' ? '#mwt' : '#math');
   } else if (act === 'mnext') {
     if (b.dataset.c === 'rev') { RQ.m.cur = null; render(); window.scrollTo({top: $('#rev-m').offsetTop - 80}); }
+    else if (b.dataset.c === 'mwt') { MS.mwt = null; render(); window.scrollTo({top: $('#mwt').offsetTop - 80}); }
     else { MS.math = null; render(); window.scrollTo({top: $('#math').offsetTop - 80}); }
   } else if (act === 'lwrite') { if (LQ.cur) { LQ.cur.step = 'w'; render(); toTop('#learn'); } }
   else if (act === 'lsee') { if (LQ.cur) { LQ.cur.step = 'see'; render(); toTop('#learn'); } }
@@ -4948,6 +5043,7 @@ document.addEventListener('click', async e => {
   } else if (act === 'ahead') {
     const nx = nextAhead(); if (!nx) return;
     const d = {...day(today())}; d.ahead = nx; put('days', d); MS.math = null; render(); toTop('#quota');
+  } else if (act === 'mwgo') { const mon = mwMon(); if (mon && !mwRow(mon)) { const qs = mwPick(mon); if (qs.length) put('settings', {id: 'mwt', mon, qs}); } render(); toTop('#mwt');
   } else if (act === 'mmore') { const d = {...day(today())}; d.extra = (d.extra || 0) + mathSet().n; put('days', d); MS.math = null; render(); }
   else if (act === 'mset') { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); mathDirty = true; }
   else if (act === 'offset') { const d = b.dataset.d; if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isWE(d)) return; const on = !isOff(d); if (offSave(d, on)) toast(jd(d) + (on ? 'をお休みにしました' : 'のお休みを取り消しました')); }
@@ -5071,14 +5167,14 @@ async function tryPin() {
 $('#pinbtn').addEventListener('click', tryPin);
 $('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
 $('#lockbtn').addEventListener('click', () => { unlocked = false; location.hash = '#kyou'; render(); });
-$('#refresh').addEventListener('click', async () => { try { if (tsuikaBusy) { toast('問題を入れているところです。おわったら読みこみ直します'); try { await tsuikaBusy; } catch (e) {} } await loadAll(); usersDirty = false; kgApply(); await withTimeout(importTsuika(), 5000); await withTimeout(loadKG(), 5000); kgKeys(); ensureMath(); resetRev(); mathKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
-$('#resetdemo').addEventListener('click', async () => { local.reset(); resetRev(); kgKeys(); mathKey = ''; MS.math = null; MS.rev = null; sel.clear(); await loadAll(); ensureMath(); render(); toast('はじめからにしました'); });
+$('#refresh').addEventListener('click', async () => { try { if (tsuikaBusy) { toast('問題を入れているところです。おわったら読みこみ直します'); try { await tsuikaBusy; } catch (e) {} } await loadAll(); usersDirty = false; kgApply(); await withTimeout(importTsuika(), 5000); await withTimeout(loadKG(), 5000); kgKeys(); ensureMath(); resetRev(); mathKey = ''; mwKey = ''; render(); toast('最新にしました'); } catch (x) { toast('読みこめませんでした'); } });
+$('#resetdemo').addEventListener('click', async () => { local.reset(); resetRev(); kgKeys(); mathKey = ''; MS.math = null; MS.rev = null; MS.mwt = null; mwKey = ''; sel.clear(); await loadAll(); ensureMath(); render(); toast('はじめからにしました'); });
 window.addEventListener('hashchange', () => { render(); });
 document.addEventListener('toggle', e => { if (e.target.open) paintMinis(e.target); }, true);
 document.addEventListener('toggle', e => { if (e.target.id === 'pvdet') pvOpen = e.target.open; }, true);
 function padBusy() {
   return ['k', 'e', 't', 'l', 'p'].some(q => RQ[q] && RQ[q].pad && RQ[q].pad.order.length) || kgPadBusy()
-    || [MS.rev, MS.math].some(s => s && s.step === 'q' && (s.vals.some(Boolean) || (s.txt || '').trim() || (s.pad && s.pad.order.length)));
+    || [MS.rev, MS.math, MS.mwt].some(s => s && s.step === 'q' && (s.vals.some(Boolean) || (s.txt || '').trim() || (s.pad && s.pad.order.length)));
 }
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !API) return;
@@ -5129,14 +5225,14 @@ $('#connoff').addEventListener('click', () => {
   if (!API) {
     const real = ymd(new Date()), opts = [...Array(8)].map((_, i) => addDays(real, i));
     $('#demoday').innerHTML = `<option value="">ほんとうの今日</option>` + opts.map(d => `<option value="${d}">${esc(jd(d))}</option>`).join('');
-    $('#demoday').addEventListener('change', e => { dayOverride = e.target.value; resetRev(); kgKeys(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; mathKey = ''; render(); toast('「' + jd(today()) + '」としてためします'); });
+    $('#demoday').addEventListener('change', e => { dayOverride = e.target.value; resetRev(); kgKeys(); LQ.cur = null; LQ.key = ''; PQ.id = ''; PQ.key = ''; MS.math = null; MS.rev = null; MS.mwt = null; mwKey = ''; mathKey = ''; render(); toast('「' + jd(today()) + '」としてためします'); });
   }
   ensureMath(); render(); setTimeout(soPrefetch, 3000);
   if (multiUser() && !userPicked) openPick(); // 人が2人以上いて、この端末でまだ選んでいないとき
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261221-41" style="text-align:center;opacity:.6;margin:16px 0">12月21日の版41（覚える漢字は見本をなぞる→見ながら→見本なしの3回。算数の文章題・説明する問題と、国語の読解のまとめの一文は、手書きでなく文字で答えるようにした）</p>
+<p class="hint" id="ver" data-ver="20261226-42" style="text-align:center;opacity:.6;margin:16px 0">12月26日の版42（算数の週末テストを足した。土日に、その週にやった算数から10問。まちがえた問題は次の週にもう一度出る）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
