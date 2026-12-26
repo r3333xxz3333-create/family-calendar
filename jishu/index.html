@@ -77,6 +77,21 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
 .box.wide,.bigbox.wide{background-image:linear-gradient(var(--line),var(--line)),linear-gradient(var(--line),var(--line)),linear-gradient(var(--red),var(--red)),linear-gradient(var(--line),var(--line));background-size:100% 2px;background-repeat:no-repeat;background-position:0 20%,0 40%,0 62%,0 82%}
 .bigbox.wide{aspect-ratio:2.4/1;width:min(100%,calc((100vh - 200px) * 2.4))}
 .mini.wide canvas{width:150px;height:62px}
+/* 英単語の横スライド（版44）：右のほうまで続けて書いた字（--sp＝わく何こ分の長さか）は、小さい表示も同じ形のまま横に長くする */
+[data-strokes]:has(>.mini.lg){max-width:100%;min-width:0}
+.mini.wide.lg{width:calc(150px * var(--sp));max-width:100%}
+.big-mini .mini.wide.lg{width:calc(220px * var(--sp))}
+.mini.wide.lg canvas,.big-mini .mini.wide.lg canvas{width:100%;height:auto;aspect-ratio:calc(2.4 * var(--sp))}
+.box.wide.lg{aspect-ratio:calc(2.4 * var(--sp));max-width:min(100%,calc(520px * var(--sp)))}
+.bigbox.wide.sl{margin-bottom:62px}
+#bigslide{position:absolute;left:-3px;right:-3px;top:calc(100% + 10px);height:52px;display:flex;gap:8px;z-index:2}
+#bigslide[hidden]{display:none}
+#bigslide button{flex:none;width:80px;padding:0;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);font:700 15px/1.2 system-ui,sans-serif;cursor:pointer}
+#bigslide button:disabled{opacity:.3}
+#bigslide #slnext.go{background:var(--ink);color:var(--bg)}
+#slbar{flex:1 1 auto;min-width:0;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:10px;font:700 14px/1.2 system-ui,sans-serif;text-align:center;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background-image:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 24px)}
+#slbar.off{cursor:default;border-style:dashed;border-color:var(--line);color:var(--sub);background-image:none}
+#slbar span{background:var(--bg);padding:3px 8px;border-radius:6px;pointer-events:none}
 .big-mini .mini canvas{width:88px;height:88px}
 .big-mini .mini.wide canvas{width:220px;height:92px}
 .box .tap{position:absolute;left:6px;top:2px;font-size:13px;color:var(--sub);z-index:2}
@@ -105,6 +120,7 @@ label{font-size:14px;color:var(--sub);display:block;margin:10px 0 4px}
  .bigbox,.bigbox.wide{grid-area:box;margin:0;align-self:center}
  .bigbox{width:calc(100dvh - 20px);height:calc(100dvh - 20px)}
  .bigbox.wide{height:auto;width:min(calc((100dvh - 20px) * 2.4),calc(100vw - 230px))}
+ .bigbox.wide.sl{margin:0 0 62px;width:min(calc((100dvh - 82px) * 2.4),calc(100vw - 230px))}
  .bigbox.wide.rule{width:min(calc((100dvh - 20px) * 1.6),calc(100vw - 230px))}
  #big.mm .bigbox.wide.memo:not(.rule){width:min(100%,600px)}
  #big.mm .bigbox.wide.rule{width:min(100%,calc((100dvh - 120px) * 1.6))}
@@ -443,7 +459,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <div class="row bighead" style="justify-content:space-between"><b id="bigt"></b><button class="btn" id="bigclose">とじる</button></div>
   <p class="q" id="bigq" style="margin:4px 0"></p>
   <p class="hint bighint">スマホを横向きにすると、もっと大きなマスで書けます。</p>
-  <div id="bigscroll"><div class="bigbox" id="bigbox"><span class="gd" id="bigguide" hidden></span><canvas id="bigcv"></canvas></div></div>
+  <div id="bigscroll"><div class="bigbox" id="bigbox"><span class="gd" id="bigguide" hidden></span><canvas id="bigcv"></canvas><div id="bigslide" hidden><button type="button" id="slprev" aria-label="前に書いたところへもどる">◀<br>もどる</button><div id="slbar"><span></span></div><button type="button" id="slnext" aria-label="右へ動かして、つづきを書く">▶<br>つづき</button></div></div></div>
   <div class="row bigbtns" style="justify-content:center"><button class="btn" id="bigprev">前の字</button><button class="btn" id="bigundo">1画もどす</button><button class="btn" id="bigclr">この字を消す</button><button class="btn" id="bigpan" hidden>上下に動かす</button><button class="btn" id="bigdel" hidden>このマスをなくす</button><button class="btn" id="bigadd" hidden>＋ マスを足す</button><button class="btn main big" id="bignext">つぎの字</button></div>
  </div>
 </div>
@@ -907,9 +923,9 @@ function fitCanvas(cv) {
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   return [w, h];
 }
-function segDraw(g, w, h, base, st, k, from) {
+function segDraw(g, w, h, base, st, k, from, ox = 0) { // ox：横にスライドした分（英単語だけ）
   const n = Math.floor(st.length / k);
-  const X = i => st[i * k] / 1000 * w, Y = i => st[i * k + 1] / 1000 * h, W = i => k === 3 ? base * st[i * k + 2] / 60 : base;
+  const X = i => (st[i * k] - ox) / 1000 * w, Y = i => st[i * k + 1] / 1000 * h, W = i => k === 3 ? base * st[i * k + 2] / 60 : base;
   if (n === 1 && from === 0) { g.beginPath(); g.arc(X(0), Y(0), Math.max(0.6, W(0) / 2), 0, 7); g.fill(); return; }
   // ちょんと触れただけの点（i の点など）：同じ場所の点が2つ以上だと長さ0の線になり、キャンバスでは描かれずに消えるので、丸で描く（版39）
   if (n > 1 && from < n) { let same = true; for (let i = 1; i < n && same; i++) same = Math.abs(st[i * k] - st[0]) <= 1 && Math.abs(st[i * k + 1] - st[1]) <= 1;
@@ -917,12 +933,18 @@ function segDraw(g, w, h, base, st, k, from) {
   for (let i = Math.max(1, from); i < n; i++) { g.lineWidth = Math.max(0.8, (W(i - 1) + W(i)) / 2); g.beginPath(); g.moveTo(X(i - 1), Y(i - 1)); g.lineTo(X(i), Y(i)); g.stroke(); }
 }
 function prepCtx(cv) { const g = cv.getContext('2d'); g.strokeStyle = g.fillStyle = inkColor(); g.lineCap = 'round'; g.lineJoin = 'round'; return g; }
-function drawStrokes(cv, strokes, lw, sv) {
-  const [w, h] = fitCanvas(cv), g = prepCtx(cv); g.clearRect(0, 0, w, h);
+/* 英単語の横スライド（版44）。字の横の位置は「わく1こ分の幅＝1000」のまま、右へ続けて書いた分は 1000 をこえて記録する（SL_MAX まで）。
+   前の記録はぜんぶ 1000 までなので、見え方は変わらない。spanOf＝小さい表示で、わく何こ分の長さを見せるか（1000 までなら 1）。 */
+const SL_MAX = 5000, SL_STEP = 700;
+const inkEnd = (strokes, k) => { let m = 0; for (const st of strokes || []) for (let i = 0; i < st.length; i += k) if (st[i] > m) m = st[i]; return m; };
+const spanOf = (strokes, sv) => { const m = inkEnd(strokes, sv === 3 ? 3 : 2); return m > 1000 ? (m + 40) / 1000 : 1; };
+function setSpan(el, sp) { el.classList.toggle('lg', sp > 1); if (sp > 1) el.style.setProperty('--sp', sp); else el.style.removeProperty('--sp'); }
+function drawStrokes(cv, strokes, lw, sv, ox = 0, span = 1) {
+  const [cw, h] = fitCanvas(cv), w = cw / span, g = prepCtx(cv); g.clearRect(0, 0, cw, h);
   const base = Math.min(w, h) * (lw || 0.04), k = sv === 3 ? 3 : 2;
-  for (const st of strokes || []) segDraw(g, w, h, base, st, k, 0);
+  for (const st of strokes || []) segDraw(g, w, h, base, st, k, 0, ox);
 }
-let bigSt = null, bigI = 0;
+let bigSt = null, bigI = 0, bigX = 0; // bigX：大きなわくを横にスライドした分（英単語だけ、ほかはいつも0）
 const padCls = kind => (kind !== 'k' ? ' wide' : '') + (kind === 'm' ? ' memo' : kind === 'w' ? ' memo rule' : '');
 /* 漢字の手書き（kind 'k'）は、答えの字数のマスを最初から出さない（版37）。
    本人「囲むみたいな送りがながある場合、マスを予め2つにしておくと、送りがなを覚える練習にならない」→ 1マスから始めて、子どもが「＋」でマスを足す。
@@ -948,7 +970,7 @@ function makePad(el, n, onChange, prompt, kind, guide) {
     if (dl) dl.addEventListener('click', () => st.remove(st.n - 1));
     st.redrawAll();
   };
-  st.redraw = i => { if (cvs[i]) drawStrokes(cvs[i], st.boxes[i], lwOf(kind, false), 3); };
+  st.redraw = i => { if (!cvs[i]) return; const sp = kind === 'e' ? spanOf(st.boxes[i], 3) : 1; if (kind === 'e') setSpan(cvs[i].parentNode, sp); drawStrokes(cvs[i], st.boxes[i], lwOf(kind, false), 3, 0, sp); };
   st.redrawAll = () => { cvs.forEach((c, i) => st.redraw(i)); el.querySelectorAll('.box').forEach((b, i) => b.classList.toggle('has', (st.boxes[i] || []).length > 0)); };
   st.add = () => { if (!grow || st.boxes.length >= PAD_MAX) return false; st.boxes.push([]); build(); onChange(); return true; };
   st.remove = j => {
@@ -995,9 +1017,9 @@ function leaveLandscape() {
 function openBig(st, i) {
   if (!st) return;
   if (st.kind === 'e') tryLandscape(); else leaveLandscape(); // 横画面にするのは英単語だけ。漢字・算数は縦のまま
-  bigSt = st; bigI = i; $('#big').hidden = false; document.body.style.overflow = 'hidden';
+  bigSt = st; bigI = i; slStop(); slD = null; bigX = 0; $('#big').hidden = false; document.body.style.overflow = 'hidden';
   $('#big').classList.toggle('mm', st.kind === 'm' || st.kind === 'w');
-  $('#bigq').innerHTML = st.prompt + (st.guide && st.guide.mode === 'side' ? gdSideH(st.guide.chars, 96) : ''); $('#bigbox').className = 'bigbox' + padCls(st.kind);
+  $('#bigq').innerHTML = st.prompt + (st.guide && st.guide.mode === 'side' ? gdSideH(st.guide.chars, 96) : ''); $('#bigbox').className = 'bigbox' + padCls(st.kind) + (st.kind === 'e' ? ' sl' : ''); $('#bigslide').hidden = st.kind !== 'e';
   $('#bigpan').hidden = st.kind !== 'm'; $('#bigpan').textContent = '上下に動かす';
   $('#bigprev').hidden = st.kind !== 'm' && st.n < 2; $('#big').scrollTop = 0; $('#bigscroll').scrollTop = 0; updBig();
 }
@@ -1015,24 +1037,45 @@ function updBig() {
   $('#bignext').disabled = m && bigI === n - 1 && n >= 8;
   const gd = bigSt.guide, gch = gd && gd.mode === 'trace' ? gd.chars[bigI] || '' : '';
   $('#bigguide').hidden = !gch; $('#bigguide').textContent = gch;
-  drawStrokes(bigcv, bigSt.boxes[bigI], lwOf(bigSt.kind, true), 3);
+  slStop(); bigX = Math.min(bigX, slLim()); drawBig(); slUpd();
+}
+const drawBig = () => drawStrokes(bigcv, bigSt.boxes[bigI], lwOf(bigSt.kind, true), 3, bigX);
+/* 横スライド（英単語だけ）：書いた字のうしろへ動かして、続きを書く。わくの中は書くところなので、動かすのは下のバーと「もどる」「つづき」。
+   動かせるのは、最後に書いた字がわくの左がわに残るところまで（まっ白なところへ行って迷わないように）。 */
+const slLim = () => bigSt && bigSt.kind === 'e' ? Math.max(0, Math.min(SL_MAX - 1000, inkEnd(bigSt.boxes[bigI], 3) - 200)) : 0;
+let slAn = 0, slTo = null, slD = null; // slD：下のバーを動かしている指 {id, x0, from}
+function slStop() { if (slTo === null) return; cancelAnimationFrame(slAn); bigX = slTo; slTo = null; }
+function slUpd() {
+  if (!bigSt || bigSt.kind !== 'e') return;
+  const at = slTo === null ? bigX : slTo, lim = slLim(), can = lim > 0;
+  $('#slprev').disabled = at <= 0; $('#slnext').disabled = at >= lim;
+  $('#slnext').classList.toggle('go', at < lim && inkEnd(bigSt.boxes[bigI], 3) - at > 780); // 右はしまで書いたら「つづき」を目立たせる
+  $('#slbar').classList.toggle('off', !can); $('#slbar').style.backgroundPositionX = can ? -bigX / 1000 * (bigcv.clientWidth || 0) + 'px' : '';
+  $('#slbar span').textContent = can ? '← ここを横にスライド →' : '書いたら横に動かせるよ';
+}
+function slGo(x) {
+  slStop(); const from = bigX, to = Math.round(Math.max(0, Math.min(slLim(), x))); if (to === from) { slUpd(); return; }
+  slTo = to; let t0 = 0; slUpd();
+  const step = t => { if (slTo === null || !bigSt) return; t0 = t0 || t; const p = Math.min(1, (t - t0) / 180); bigX = p < 1 ? from + (to - from) * (1 - (1 - p) * (1 - p)) : to; if (p < 1) slAn = requestAnimationFrame(step); else slTo = null; drawBig(); slUpd(); };
+  slAn = requestAnimationFrame(step);
 }
 function closeBig() {
-  leaveLandscape();
+  slStop(); leaveLandscape();
   $('#big').hidden = true; document.body.style.overflow = '';
   if (bigSt) { bigSt.redrawAll(); bigSt.onChange(); }
 }
 {
   let curS = null, lastT = 0, lastW = 70, lastV = 0, drawn = 0, G = null, GW = 0, GH = 0, GB = 0, pxU = 1;
   const lwBig = () => lwOf(bigSt.kind, true);
-  const redrawBig = () => drawStrokes(bigcv, bigSt.boxes[bigI], lwBig(), 3);
-  const pt = e => { const r = bigcv.getBoundingClientRect(); return [Math.round(Math.min(1000, Math.max(0, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.min(1000, Math.max(0, (e.clientY - r.top) / r.height * 1000)))]; };
+  const pt = e => { const r = bigcv.getBoundingClientRect(); return [Math.round(bigX + Math.min(1000, Math.max(0, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.min(1000, Math.max(0, (e.clientY - r.top) / r.height * 1000)))]; };
   const penW = e => Math.round((22 + Math.min(1, e.pressure) * 80) * LWSET[LWK].pen);
   const isPen = e => e.pointerType === 'pen' && e.pressure > 0 && e.pressure !== 0.5;
+  const inX = x => Math.round(Math.min(bigX + 1000, Math.max(bigX, x)));
   let WM = 1; const wr = v => Math.max(1, Math.round(v * WM));
-  const drawNew = () => { if (!G || !curS) return; const n = curS.length / 3; segDraw(G, GW, GH, GB, curS, 3, drawn); drawn = n; };
+  const drawNew = () => { if (!G || !curS) return; const n = curS.length / 3; segDraw(G, GW, GH, GB, curS, 3, drawn, bigX); drawn = n; };
   bigcv.addEventListener('pointerdown', e => {
-    if (!bigSt) return; e.preventDefault(); try { bigcv.setPointerCapture(e.pointerId); } catch (x) {}
+    if (!bigSt || slD) return; if (slTo !== null) { slStop(); drawBig(); slUpd(); }
+    e.preventDefault(); try { bigcv.setPointerCapture(e.pointerId); } catch (x) {}
     [GW, GH] = fitCanvas(bigcv); G = prepCtx(bigcv); GB = Math.min(GW, GH) * lwBig();
     pxU = bigcv.getBoundingClientRect().width / 1000;
     const [x, y] = pt(e); lastW = isPen(e) ? penW(e) : LWSET[LWK].s; lastT = e.timeStamp; lastV = 0; drawn = 0;
@@ -1057,16 +1100,27 @@ function closeBig() {
     const n = curS.length;
     if (n >= 6 && lastV > 1.1 && !isPen(e)) {
       const dx = curS[n - 3] - curS[n - 6], dy = curS[n - 2] - curS[n - 5], d = Math.hypot(dx, dy) || 1, ext = Math.min(45, lastV * 18);
-      curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext * 0.6))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext * 0.6))), wr(lastW * 0.45));
-      curS.push(Math.round(Math.min(1000, Math.max(0, curS[n - 3] + dx / d * ext))), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext))), 10);
+      curS.push(inX(curS[n - 3] + dx / d * ext * 0.6), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext * 0.6))), wr(lastW * 0.45));
+      curS.push(inX(curS[n - 3] + dx / d * ext), Math.round(Math.min(1000, Math.max(0, curS[n - 2] + dy / d * ext))), 10);
     } else if (n >= 3 && e.timeStamp - lastT > 120 && !isPen(e)) {
       curS.push(curS[n - 3], curS[n - 2], wr(Math.max(lastW, LWSET[LWK].stop)));
     }
     drawNew();
   });
-  const end = () => { curS = null; };
+  const end = () => { curS = null; slUpd(); };
   bigcv.addEventListener('pointerup', end); bigcv.addEventListener('pointercancel', end);
-  new ResizeObserver(() => { if (!$('#big').hidden && bigSt) redrawBig(); }).observe(bigcv);
+  new ResizeObserver(() => { if (!$('#big').hidden && bigSt) { drawBig(); slUpd(); } }).observe(bigcv);
+  // 下のバー：紙を指で動かすのと同じ向き（左へ動かすと、右の続きが出る）
+  const bar = $('#slbar');
+  bar.addEventListener('pointerdown', e => { if (!bigSt || curS || slD || slLim() <= 0) return; e.preventDefault(); slStop(); try { bar.setPointerCapture(e.pointerId); } catch (x) {} slD = {id: e.pointerId, x0: e.clientX, from: bigX}; });
+  bar.addEventListener('pointermove', e => {
+    if (!slD || e.pointerId !== slD.id || !bigSt) return; e.preventDefault();
+    bigX = Math.round(Math.max(0, Math.min(slLim(), slD.from - (e.clientX - slD.x0) / (bigcv.getBoundingClientRect().width || 1) * 1000))); drawBig(); slUpd();
+  });
+  const slEnd = e => { if (slD && e.pointerId === slD.id) slD = null; };
+  bar.addEventListener('pointerup', slEnd); bar.addEventListener('pointercancel', slEnd); bar.addEventListener('lostpointercapture', slEnd);
+  $('#slprev').addEventListener('click', () => { if (bigSt && !curS) slGo((slTo === null ? bigX : slTo) - SL_STEP); });
+  $('#slnext').addEventListener('click', () => { if (bigSt && !curS) slGo((slTo === null ? bigX : slTo) + SL_STEP); });
   $('#bigundo').addEventListener('click', () => { if (!bigSt) return; bigSt.boxes[bigI].pop(); const k = bigSt.order.lastIndexOf(bigI); if (k >= 0) bigSt.order.splice(k, 1); updBig(); });
   $('#bigclr').addEventListener('click', () => { if (!bigSt) return; bigSt.order = bigSt.order.filter(x => x !== bigI); bigSt.boxes[bigI].length = 0; updBig(); });
   $('#bigprev').addEventListener('click', () => { if (bigI > 0) { bigI--; updBig(); } });
@@ -1086,7 +1140,8 @@ function paintMinis(root) {
     let s = []; try { s = JSON.parse(el.dataset.strokes); } catch (e) {}
     const sv = +el.dataset.sv || 2, mi = el.querySelector('.mini'), cls = mi ? mi.className : '';
     const lw = cls.includes('wide') ? LW.miniWide : cls.includes('rule') ? LW.rule : cls.includes('memo') ? LW.memo : LW.mini;
-    el.querySelectorAll('canvas').forEach((cv, i) => { drawStrokes(cv, s[i] || [], lw, sv); if (el.dataset.num) drawNums(cv, s[i] || [], sv); });
+    const wide = cls.includes('wide');
+    el.querySelectorAll('canvas').forEach((cv, i) => { const sp = wide ? spanOf(s[i], sv) : 1; if (wide) setSpan(mi, sp); drawStrokes(cv, s[i] || [], lw, sv, 0, sp); if (el.dataset.num) drawNums(cv, s[i] || [], sv); });
   });
 }
 
@@ -1424,6 +1479,7 @@ function renderRev(q, force) {
 function newAnswer(it, extra) {
   const t = today();
   const a = {id:'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), item:it.id, type:it.type, d:t, t:new Date().toISOString(), st:it.stage || 0, grade:'', ...extra};
+  if (it.type === 'e' && a.strokes) a.strokes = fitSize(a.strokes); // 長い英語でも、1件の保存の大きさに収める
   put('answers', a); return a;
 }
 
@@ -5232,7 +5288,7 @@ $('#connoff').addEventListener('click', () => {
 })();
 }
 </script>
-<p class="hint" id="ver" data-ver="20261226-42" style="text-align:center;opacity:.6;margin:16px 0">12月26日の版42（算数の週末テストを足した。土日に、その週にやった算数から10問。まちがえた問題は次の週にもう一度出る）</p>
+<p class="hint" id="ver" data-ver="20261226-44" style="text-align:center;opacity:.6;margin:16px 0">12月26日の版44（英単語の大きなわくを横にスライドできるようにした。長いことばも、同じ大きさの字で最後まで書ける）</p>
 <script>
 /* 開いたときに公開中のページの版を確かめ、新しい版があればそちらを読みなおす（スマホに古いページが残るのを防ぐ） */
 (function () {
